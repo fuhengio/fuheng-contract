@@ -1,0 +1,20 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+# 新业务：只声明模型和目标，引擎由平台决定
+apiVersion: fuheng.dev/v0
+kind: Data
+metadata: { name: orders, tenant: acme, project: order-system, env: prod }
+spec:
+  model: relational
+  protocol: postgres
+  data_class: internal
+  targets:
+    size: 200Gi
+    qps: 5000
+    latency_p99: 20ms
+    availability: "99.95%"
+    recovery: { rpo: 1m, rto: 5m }
+  scale: auto
+  replicas: { min: 2, max: 5 }
+  profile: standard

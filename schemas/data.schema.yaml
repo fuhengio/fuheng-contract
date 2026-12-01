@@ -1,0 +1,102 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: https://fuheng.dev/contract/v0/data.schema.yaml
+title: Data
+description: |
+  数据库、缓存、队列、存储桶等有状态资源。
+  业务方声明数据模型和目标，引擎和拓扑由平台决定；迁移场景可以用 engine 指定原版引擎和版本。
+  语义规则（由校验器检查，schema 表达不了）：
+    R1  protocol 必须在 registry/enums.yaml 的 model_protocols[model] 内
+    R5  指定了 engine 的对象，instance 必须为 dedicated
+
+type: object
+additionalProperties: false
+required: [apiVersion, kind, metadata, spec]
+properties:
+  apiVersion: { $ref: 'common.schema.yaml#/$defs/apiVersion' }
+  kind: { const: Data }
+  metadata: { $ref: 'common.schema.yaml#/$defs/projectMetadata' }
+  spec:
+    type: object
+    additionalProperties: false
+    required: [model, protocol, data_class]
+    properties:
+      model:
+        enum: [relational, timeseries, graph, document, vector, kv, queue, analytics, search, object, coordination]
+        x-enum-ref: data_model
+
+      protocol:
+        enum: [postgres, mysql, mongodb, redis, amqp, rocketmq, qdrant, clickhouse, elasticsearch, s3, zookeeper, nacos]
+        x-enum-ref: data_protocol
+
+      data_class:
+        description: 数据分级，必填。决定能否送往云端模型，见 registry/routing-matrix.yaml。分级粒度为整个对象。
+        enum: [public, internal, confidential, personal]
+        x-enum-ref: data_class
+
+      engine:
+        description: 原版托管：指定引擎和版本，平台按原样运行，不替换、不自动升级。只有托管级能力。
+        type: object
+        additionalProperties: false
+        required: [name, version]
+        properties:
+          name: { type: string }
+          version: { type: string }
+
+      instance:
+        description: shared 共用数据库集群（分库）；dedicated 独立实例。
+        enum: [shared, dedicated]
+        x-enum-ref: data_instance
+        default: shared
+
+      targets:
+        description: 由开发 Agent 推断默认值；availability 和 recovery 要翻译成业务语言回到用户确认。
+        type: object
+        additionalProperties: false
+        properties:
+          size: { $ref: 'common.schema.yaml#/$defs/size' }
+          qps: { type: integer, minimum: 1, description: 峰值每秒请求数 }
+          latency_p99: { $ref: 'common.schema.yaml#/$defs/duration', description: 服务端 P99 延迟 }
+          availability: { $ref: 'common.schema.yaml#/$defs/percent' }
+          recovery:
+            type: object
+            additionalProperties: false
+            properties:
+              rpo: { $ref: 'common.schema.yaml#/$defs/duration', description: 最多丢失多长时间的数据 }
+              rto: { $ref: 'common.schema.yaml#/$defs/duration', description: 多久恢复服务 }
+
+      scale:
+        enum: [auto, manual]
+        x-enum-ref: data_scale
+        default: auto
+
+      replicas:
+        description: 允许的副本数区间。
+        $ref: 'common.schema.yaml#/$defs/range'
+
+      resources: { $ref: 'common.schema.yaml#/$defs/resources' }
+
+      profile:
+        enum: [standard, performance]
+        x-enum-ref: performance_profile
+        default: standard
+
+      backup:
+        type: object
+        additionalProperties: false
+        properties:
+          schedule: { type: string, description: cron 表达式 }
+          retention: { $ref: 'common.schema.yaml#/$defs/duration' }
+
+      init:
+        description: 初始化脚本的引用（建库、初始数据）。每个版本只执行一次。
+        type: array
+        items:
+          type: object
+          additionalProperties: false
+          required: [name, script]
+          properties:
+            name: { $ref: 'common.schema.yaml#/$defs/name' }
+            script: { type: string, description: 脚本地址 }

@@ -1,0 +1,63 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+# 能力目录。提供者的 implements.capability 必须取自这里。
+apiVersion: fuheng.dev/v0
+kind: CapabilityRegistry
+
+# 字段说明
+#   interface    该能力对外的协议，沿用事实标准
+#   levels       允许的合规级别：hosted（托管级）、full（完整级）
+#   replaceable  是否可以更换提供者；false 表示它是内核运行的底座
+capabilities:
+  # ---- 数据 ----
+  - { id: data.relational,   interface: "PostgreSQL / MySQL 线协议", levels: [hosted, full], replaceable: true }
+  - { id: data.timeseries,   interface: "PostgreSQL 线协议",         levels: [hosted, full], replaceable: true }
+  - { id: data.graph,        interface: "PostgreSQL 线协议",         levels: [hosted, full], replaceable: true }
+  - { id: data.document,     interface: "MongoDB 线协议",            levels: [hosted, full], replaceable: true }
+  - { id: data.vector,       interface: "PostgreSQL 线协议 / Qdrant API", levels: [hosted, full], replaceable: true }
+  - { id: data.kv,           interface: "Redis 协议",                levels: [hosted, full], replaceable: true }
+  - { id: data.queue,        interface: "AMQP / RocketMQ / PostgreSQL", levels: [hosted, full], replaceable: true }
+  - { id: data.analytics,    interface: "PostgreSQL 线协议 / ClickHouse", levels: [hosted, full], replaceable: true }
+  - { id: data.search,       interface: "PostgreSQL 线协议 / Elasticsearch API", levels: [hosted, full], replaceable: true }
+  - { id: data.object,       interface: "S3 API",                    levels: [hosted, full], replaceable: true }
+  - { id: data.coordination, interface: "ZooKeeper 协议 / Nacos 接口", levels: [hosted],     replaceable: true }
+
+  # ---- 网络 ----
+  - { id: net.ingress, interface: "HTTP/1.1、HTTP/2、TCP、UDP", levels: [full], replaceable: true }
+  - { id: net.mesh,    interface: "CNI",                        levels: [full], replaceable: true }
+  - { id: net.dns,     interface: "各域名服务商 API",           levels: [full], replaceable: true }
+  - { id: net.cert,    interface: "ACME",                       levels: [full], replaceable: true }
+
+  # ---- 计算 ----
+  - { id: compute.container, interface: "OCI 运行时",     levels: [full], replaceable: true }
+  - { id: compute.microvm,   interface: "OCI 运行时",     levels: [full], replaceable: true }
+  - { id: compute.vm,        interface: "KVM",            levels: [full], replaceable: true }
+  - { id: compute.inference, interface: "兼容 OpenAI 的 HTTP 接口", levels: [full], replaceable: true }
+  - { id: compute.k8s,       interface: "Kubernetes API", levels: [full], replaceable: false }
+
+  # ---- 交付 ----
+  - { id: dev.repo,     interface: "Git",              levels: [full], replaceable: true }
+  - { id: dev.build,    interface: "OCI 镜像",         levels: [full], replaceable: true }
+  - { id: dev.registry, interface: "OCI 分发规范",     levels: [full], replaceable: true }
+  - { id: dev.depproxy, interface: "各语言仓库协议",   levels: [full], replaceable: true }
+
+  # ---- 安全 ----
+  - { id: sec.supply,   interface: "SBOM、Sigstore", levels: [full], replaceable: true }
+  - { id: sec.runtime,  interface: "事件总线",       levels: [full], replaceable: true }
+  - { id: sec.baseline, interface: "事件总线",       levels: [full], replaceable: true }
+
+  # ---- 模型与 Agent ----
+  - { id: model.chat,      interface: "兼容 OpenAI 的 HTTP 接口", levels: [full], replaceable: true }
+  - { id: model.embedding, interface: "兼容 OpenAI 的 HTTP 接口", levels: [full], replaceable: true }
+  - { id: agent.runtime,   interface: "MCP",                      levels: [full], replaceable: true }
+
+  # ---- 可观测与租户公共基础 ----
+  - { id: obs.log,            interface: "OpenTelemetry 日志",        levels: [full], replaceable: true }
+  - { id: identity.directory, interface: "OIDC、SAML、LDAP（只读）、SCIM", levels: [full], replaceable: true }
+  - { id: notify.message,     interface: "HTTP 接口",                 levels: [full], replaceable: true }
+  - { id: file.service,       interface: "HTTP 接口，后端为 S3 API",  levels: [full], replaceable: true }
+  - { id: event.bus,          interface: "CloudEvents",               levels: [full], replaceable: true }
+
+  # ---- 基础设施 ----
+  - { id: infra.cloud, interface: "各云厂商 API", levels: [full], replaceable: true }

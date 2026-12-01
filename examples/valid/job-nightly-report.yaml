@@ -1,0 +1,13 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+apiVersion: fuheng.dev/v0
+kind: Job
+metadata: { name: nightly-report, tenant: acme, project: order-system, env: prod }
+spec:
+  type: cron
+  schedule: "0 1 * * *"
+  source: { type: image, image: "registry.local/acme/report:1.4.0" }
+  resources: { cpu: 500m, memory: 512Mi }
+  timeout: 30m
+  retries: 2

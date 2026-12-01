@@ -1,0 +1,61 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: https://fuheng.dev/contract/v0/entitlement.schema.yaml
+title: Entitlement
+description: |
+  商业包的授权。由应用市场签发，用签名离线校验，不要求运行环境能连到应用市场。
+  到期后的行为见 registry/marketplace.yaml 的 entitlement.on_expiry：已在运行的业务不受影响。
+  语义规则：
+    E1  notAfter 必须晚于 notBefore
+
+type: object
+additionalProperties: false
+required: [apiVersion, kind, id, issuer, issuedAt, notBefore, notAfter, subject, package, signature]
+properties:
+  apiVersion: { $ref: 'common.schema.yaml#/$defs/apiVersion' }
+  kind: { const: Entitlement }
+  id: { type: string, pattern: '^ent-[0-9a-z]{8,}$' }
+  issuer: { type: string, description: 签发方 }
+  issuedAt: { $ref: 'common.schema.yaml#/$defs/timestamp' }
+  notBefore: { $ref: 'common.schema.yaml#/$defs/timestamp' }
+  notAfter: { $ref: 'common.schema.yaml#/$defs/timestamp' }
+
+  subject:
+    description: 授权给谁。installation 是一套平台实例的标识；给出 tenant 时只对该租户有效。
+    type: object
+    additionalProperties: false
+    required: [installation]
+    properties:
+      installation: { type: string, minLength: 8 }
+      tenant: { $ref: 'common.schema.yaml#/$defs/name' }
+
+  package:
+    type: object
+    additionalProperties: false
+    required: [name, publisher, versions]
+    properties:
+      name: { $ref: 'common.schema.yaml#/$defs/name' }
+      publisher: { $ref: 'common.schema.yaml#/$defs/name' }
+      versions: { type: string, description: 版本范围，如 ">=1.0.0 <2.0.0" }
+
+  limits:
+    description: 授权的限额。省略的项不限。
+    type: object
+    additionalProperties: false
+    properties:
+      nodes: { type: integer, minimum: 1 }
+      cores: { type: integer, minimum: 1 }
+      tenants: { type: integer, minimum: 1 }
+      instances: { type: integer, minimum: 1 }
+
+  trial: { type: boolean, default: false }
+
+  signature:
+    type: object
+    additionalProperties: false
+    required: [keyId, value]
+    properties:
+      keyId: { type: string }
+      value: { type: string, minLength: 16 }

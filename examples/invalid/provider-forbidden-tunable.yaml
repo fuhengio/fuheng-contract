@@ -1,0 +1,16 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+# expect: R11  可调参数不得涉及加密、认证、审计（已知的绕过方式）
+apiVersion: fuheng.dev/v0
+kind: Provider
+metadata: { name: bad-tunable, scope: platform }
+spec:
+  implements: { capability: data.relational, contractVersion: v0, protocols: [mysql] }
+  form: service
+  conformance: { level: hosted, status: pending }
+  network: { listens: [3306] }
+  actions:
+    - { name: tune, class: tune.parameter }
+  tunables:
+    - { name: tls_verify, min: 0, max: 1 }

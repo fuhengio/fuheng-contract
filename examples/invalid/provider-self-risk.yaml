@@ -1,0 +1,14 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+# expect: schema  提供者不得自报风险等级
+apiVersion: fuheng.dev/v0
+kind: Provider
+metadata: { name: bad-provider, scope: platform }
+spec:
+  implements: { capability: data.relational, contractVersion: v0 }
+  form: service
+  conformance: { level: full, status: pending }
+  network: { listens: [5432] }
+  actions:
+    - { name: export_all, class: scale.replica, risk: low, auto: true }

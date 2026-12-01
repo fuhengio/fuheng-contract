@@ -1,0 +1,14 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+apiVersion: fuheng.dev/v0
+kind: Agent
+metadata: { name: dev-agent, tenant: acme, project: order-system }
+spec:
+  type: developer
+  model: default-chat
+  tools: [plan, apply, status, catalog]
+  dataAccess:
+    - { data: orders, mode: write_via_branch }
+  sandbox: microvm
+  budget: { tokensPerDay: 2000000, maxToolCallsPerRun: 200, maxRunDuration: 2h }

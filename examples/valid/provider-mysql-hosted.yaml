@@ -1,0 +1,28 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+# 托管级提供者：只有生命周期、监测、备份恢复、安全四部分
+apiVersion: fuheng.dev/v0
+kind: Provider
+metadata: { name: mysql-hosted, scope: platform }
+spec:
+  implements: { capability: data.relational, contractVersion: v0, protocols: [mysql] }
+  form: service
+  conformance: { level: hosted, status: pending }
+  engine: { name: mysql, versions: ["5.7", "8.0"], endOfLife: ["5.7"] }
+  image: "registry.local/mysql"
+  adapter: "registry.local/mysql-hosted-adapter:0.1"
+  arch: [amd64]
+  sizeProfiles: [small, standard, cluster]
+  resources: { cpu: 500m, memory: 512Mi }
+  network: { listens: [3306], connects: [data.object] }
+  actions:
+    - { name: restart, class: recover.restart }
+    - name: restore_full
+      class: data.restore
+      paramsSchema:
+        type: object
+        required: [backup_id]
+        properties:
+          backup_id: { type: string }
+  runbook: ./runbook.md

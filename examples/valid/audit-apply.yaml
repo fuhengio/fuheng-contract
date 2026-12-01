@@ -1,0 +1,16 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+apiVersion: fuheng.dev/v0
+kind: AuditRecord
+id: a-000000b7
+seq: 88
+time: "2026-12-01T10:05:02Z"
+prevHash: "sha256:ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb"
+hash: "sha256:eb7d50144814fd99afc0433feada11fd6b94edd87e40c48679e3f030cacb22fd"
+scope: { tenant: tenant-jeepay, project: jeepay, env: prod }
+actor: { type: agent, id: dev-agent, onBehalfOf: u-3f2a, harness: native }
+action: { name: apply_plan, class: app.deploy, tool: apply }
+object: { kind: App, name: payment }
+plan: { id: plan-7f3a9c21, hash: "sha256:eb7d50144814fd99afc0433feada11fd6b94edd87e40c48679e3f030cacb22fd" }
+result: succeeded

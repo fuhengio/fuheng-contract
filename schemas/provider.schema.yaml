@@ -1,0 +1,148 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: https://fuheng.dev/contract/v0/provider.schema.yaml
+title: Provider
+description: |
+  能力提供者的清单。平台作用域。
+  提供者只声明动作属于哪个类别，不得声明风险等级或是否自动执行；
+  本 schema 的 actions 项不允许未声明的字段，写入 risk、auto 会校验失败。
+  语义规则：
+    R3  implements.capability 必须在 registry/capabilities.yaml 内
+    R4  actions[].class 必须在 registry/action-classes.yaml 内
+    R9   conformance.level 必须是该能力允许的级别
+    R11  tunables 的参数名不得匹配 action-classes.yaml 的 tunable_forbidden_patterns；声明了 tune.parameter 动作就必须有 tunables
+    R12  不走计划的类别（恢复类、调整类）：动作名必须等于该类别的 standard_action.name，且不得自带 paramsSchema；
+         走计划的类别：必须给出 paramsSchema
+
+type: object
+additionalProperties: false
+required: [apiVersion, kind, metadata, spec]
+properties:
+  apiVersion: { $ref: 'common.schema.yaml#/$defs/apiVersion' }
+  kind: { const: Provider }
+  metadata: { $ref: 'common.schema.yaml#/$defs/platformMetadata' }
+  spec:
+    type: object
+    additionalProperties: false
+    required: [implements, form, conformance, network, actions]
+    properties:
+      implements:
+        type: object
+        additionalProperties: false
+        required: [capability, contractVersion]
+        properties:
+          capability: { type: string, pattern: '^[a-z]+\.[a-z0-9_]+$' }
+          contractVersion: { type: string, pattern: '^v[0-9]+(\.[0-9]+)?$' }
+          protocols:
+            description: 数据类提供者支持的协议
+            type: array
+            items:
+              enum: [postgres, mysql, mongodb, redis, amqp, rocketmq, qdrant, clickhouse, elasticsearch, s3, zookeeper, nacos]
+              x-enum-ref: data_protocol
+
+      form: { enum: [service, wasm, builtin], x-enum-ref: provider_form }
+
+      conformance:
+        type: object
+        additionalProperties: false
+        required: [level, status]
+        properties:
+          level: { enum: [hosted, full], x-enum-ref: conformance_level }
+          status: { enum: [pending, passed, failed], x-enum-ref: conformance_status }
+          report: { type: string, description: 合规测试报告的地址 }
+          certified: { type: boolean, default: false, description: 是否属于认证发行版 }
+
+      engine:
+        type: object
+        additionalProperties: false
+        required: [name, versions]
+        properties:
+          name: { type: string }
+          versions:
+            type: array
+            minItems: 1
+            items: { type: string }
+          endOfLife:
+            description: 已停止维护的版本。可以运行，但控制台要标出风险。
+            type: array
+            items: { type: string }
+
+      image: { type: string }
+      adapter: { type: string, description: 生命周期适配器的镜像 }
+      wraps: { type: string, description: 适配器包装的现成 Operator，如有 }
+
+      arch:
+        type: array
+        minItems: 1
+        uniqueItems: true
+        items: { enum: [amd64, arm64], x-enum-ref: arch }
+
+      sizeProfiles:
+        description: 支持的规格档位
+        type: array
+        uniqueItems: true
+        items: { enum: [micro, small, standard, cluster], x-enum-ref: size_profile }
+
+      resources:
+        description: 提供者自身的最低资源需求
+        $ref: 'common.schema.yaml#/$defs/resources'
+
+      network:
+        description: 网络访问声明。实际行为与声明不符即告警。
+        type: object
+        additionalProperties: false
+        required: [listens]
+        properties:
+          listens:
+            type: array
+            items: { type: integer, minimum: 1, maximum: 65535 }
+          connects:
+            description: 需要访问的其他能力标识
+            type: array
+            items: { type: string }
+
+      actions:
+        type: array
+        items:
+          type: object
+          additionalProperties: false
+          required: [name, class]
+          properties:
+            name: { type: string, pattern: '^[a-z][a-z0-9_]*$' }
+            class: { type: string, description: registry/action-classes.yaml 中的类别 }
+            description: { type: string }
+            paramsSchema:
+              description: 动作参数的 JSON Schema。走计划的动作必填；不走计划的动作由平台规定参数，不得填写。
+              type: object
+
+      tunables:
+        description: 可由 tune.parameter 调整的参数清单及取值范围
+        type: array
+        items:
+          type: object
+          additionalProperties: false
+          required: [name, min, max]
+          properties:
+            name: { type: string }
+            min: { type: number }
+            max: { type: number }
+            requiresRestart: { type: boolean, default: false }
+
+      metrics:
+        type: object
+        additionalProperties: false
+        properties:
+          endpoint: { type: string }
+          exporter: { type: string, description: 采集器镜像，如有 }
+
+      benchmark:
+        type: object
+        additionalProperties: false
+        properties:
+          suite: { type: string }
+          hardwareRef: { type: string }
+          report: { type: string }
+
+      runbook: { type: string }

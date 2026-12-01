@@ -1,0 +1,21 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+# 多应用租户 · SCADA 项目里的服务：跨项目引用公共基础里的数据库、缓存和注册中心
+apiVersion: fuheng.dev/v0
+kind: App
+metadata: { name: scada-sys, tenant: tenant-multi, project: scada, env: prod, aliases: [legacy-scada] }
+spec:
+  source: { type: repo, repo: "git://repo.example/acme/scada-sys.git", ref: main, stack: java-spring-cloud }
+  ports:
+    - { name: http, port: 8080 }
+  health: { path: /actuator/health, startupTimeout: 180s }
+  replicas: { min: 1, max: 2 }
+  resources: { cpu: "1", memory: 1Gi }
+  env:
+    - { name: DB_PASSWORD, secretRef: { secret: shared-db, key: password } }
+  dependsOn:
+    - { kind: Data, project: base, name: shared-mysql }
+    - { kind: Data, project: base, name: shared-redis }
+    - { kind: Data, project: base, name: shared-nacos }
+    - { kind: App, project: base, name: auth }

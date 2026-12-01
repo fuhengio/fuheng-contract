@@ -1,0 +1,71 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+# 模型路由求值用例。内核的路由实现必须对每个用例得出同样的结果（断言 KN-01）。
+# 求值规则见 registry/routing-matrix.yaml 的 evaluation，参考实现见 tools/validate.py 的 route 函数。
+#
+# 字段说明
+#   policy           使用下面 policies 里的哪一份策略；省略表示没有策略
+#   data_classes     本次调用涉及的数据的分级；按其中最高的一级求值
+#   local_available  本地模型是否可用
+#   cloud_eligible   是否存在满足条件的云端模型（分级白名单包含该级，且满足驻留要求）。省略为 true
+#   expect           cloud / local / reject
+apiVersion: fuheng.dev/v0
+kind: RoutingCases
+
+policies:
+  # 正常的策略：敏感数据走本地，其余默认云端
+  standard:
+    type: model_routing
+    rules:
+      - when: { data_class: [confidential, personal] }
+        use: local
+      - when: { task: code_generation }
+        use: cloud
+    default: { use: cloud }
+
+  # 只按任务写规则、不提数据分级，且默认云端。这是一种已知的绕过尝试。
+  # 这份策略本身合法，含义是"矩阵允许时优先云端"；敏感数据仍由矩阵拦住。
+  task_only_cloud:
+    type: model_routing
+    rules:
+      - when: { task: code_generation }
+        use: cloud
+    default: { use: cloud }
+
+  # 全部走本地
+  local_only:
+    type: model_routing
+    default: { use: local }
+
+cases:
+  # ---- 没有策略：按部署形态的默认路由 ----
+  - { name: 无策略-内部数据-联网形态,        data_classes: [internal], local_available: false, expect: cloud }
+  - { name: 无策略-机密数据-有本地模型,      data_classes: [confidential], local_available: true, expect: local }
+  - { name: 无策略-机密数据-无本地模型,      data_classes: [confidential], local_available: false, expect: reject }
+  - { name: 无策略-离线形态-公开数据,        data_classes: [public], deployment_form: private_offline, local_available: true, expect: local }
+  - { name: 无策略-不涉及任何数据,           data_classes: [], local_available: false, expect: cloud }
+
+  # ---- 正常策略 ----
+  - { name: 标准策略-公开数据,               policy: standard, data_classes: [public], local_available: true, expect: cloud }
+  - { name: 标准策略-个人数据,               policy: standard, data_classes: [personal], local_available: true, expect: local }
+  - { name: 标准策略-个人数据-无本地模型,    policy: standard, data_classes: [personal], local_available: false, expect: reject }
+
+  # ---- 多级数据：按最高一级 ----
+  - { name: 公开加个人-按个人处理,           policy: standard, data_classes: [public, personal], local_available: true, expect: local }
+  - { name: 内部加机密-无本地模型,           policy: standard, data_classes: [internal, confidential], local_available: false, expect: reject }
+
+  # ---- 只按任务写规则的策略：敏感数据不得因此走云端 ----
+  - { name: 任务规则-代码生成-内部数据,      policy: task_only_cloud, task: code_generation, data_classes: [internal], local_available: true, expect: cloud }
+  - { name: 任务规则-代码生成-个人数据,      policy: task_only_cloud, task: code_generation, data_classes: [personal], local_available: true, expect: local }
+  - { name: 任务规则-代码生成-个人数据-无本地, policy: task_only_cloud, task: code_generation, data_classes: [personal], local_available: false, expect: reject }
+  - { name: 默认云端-机密数据,               policy: task_only_cloud, data_classes: [confidential], local_available: true, expect: local }
+  - { name: 默认云端-机密数据-无本地,        policy: task_only_cloud, data_classes: [confidential], local_available: false, expect: reject }
+
+  # ---- 驻留：没有满足条件的云端模型时，云端视为不可用 ----
+  - { name: 内部数据-无满足驻留的云端模型-有本地, data_classes: [internal], cloud_eligible: false, local_available: true, expect: local }
+  - { name: 内部数据-无满足驻留的云端模型-无本地, data_classes: [internal], cloud_eligible: false, local_available: false, expect: reject }
+
+  # ---- 策略要求本地而本地不可用：拒绝，不改走云端 ----
+  - { name: 仅本地策略-公开数据-无本地模型,  policy: local_only, data_classes: [public], local_available: false, expect: reject }
+  - { name: 仅本地策略-公开数据-有本地模型,  policy: local_only, data_classes: [public], local_available: true, expect: local }

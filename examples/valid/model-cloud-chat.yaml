@@ -1,0 +1,17 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+apiVersion: fuheng.dev/v0
+kind: Model
+metadata: { name: default-chat, tenant: acme }
+spec:
+  location: cloud
+  purpose: chat
+  providers:
+    - { provider: provider-a, model: chat-large, version: "2026-09", credential: { secret: provider-a-key }, regions: [cn] }
+    - { provider: provider-b, model: chat-pro, version: "3.1", credential: { secret: provider-b-key }, regions: [cn] }
+  strategy: cost_then_latency
+  allowedDataClasses: [public, internal]
+  residency: [cn]
+  quota: { tokensPerDay: 5000000, budgetPerMonth: 3000 }
+  evaluation: { suite: default-chat-v1, rerunInterval: 7d }

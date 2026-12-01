@@ -1,0 +1,16 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+apiVersion: fuheng.dev/v0
+kind: MeteringEvent
+id: m-000000a1
+source: { type: model_gateway, id: gw-0 }
+seq: 1042
+window: { start: "2026-12-01T10:00:00Z", end: "2026-12-01T10:01:00Z" }
+scope: { tenant: acme, project: order-system, env: prod }
+agent: dev-agent
+user: u-3f2a
+harness: native
+item: model_input_tokens
+quantity: 18234
+model: { provider: provider-a, model: chat-large, version: "2026-09", cacheHit: false }

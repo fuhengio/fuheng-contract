@@ -1,0 +1,14 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+# 多应用租户 · 注册中心兼配置中心：按原样托管真实的 Nacos
+apiVersion: fuheng.dev/v0
+kind: Data
+metadata: { name: shared-nacos, tenant: tenant-multi, project: base, env: prod, aliases: [legacy-register] }
+spec:
+  model: coordination
+  protocol: nacos
+  data_class: confidential
+  engine: { name: nacos, version: "2.3.2" }
+  instance: dedicated
+  scale: manual

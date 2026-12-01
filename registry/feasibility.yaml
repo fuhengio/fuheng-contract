@@ -1,0 +1,119 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+# 部署形态、规格档位、隔离等级、性能档位之间的可行组合，以及安全底线。
+# 安装程序和升降档流程按本表校验，不允许的组合直接拒绝。
+# 对应架构文档 1.6、7.3、8.5、16.1，以及闸门 G02、G03、G10。
+apiVersion: fuheng.dev/v0
+kind: FeasibilityRules
+
+# 各规格档位具备的能力
+size_profiles:
+  micro:
+    reference_hardware: "2 核 4GB，以实测为准"
+    nodes: { min: 1, max: 1 }
+    isolation_levels: [shared]
+    sandbox: hardened_container
+    high_availability: false
+    local_inference: false
+    performance_profile: false
+    multi_customer: false
+  small:
+    reference_hardware: "4 核 8GB 到 8 核 16GB"
+    nodes: { min: 1, max: 1 }
+    isolation_levels: [shared, isolated]
+    sandbox: microvm
+    high_availability: false
+    local_inference: false
+    performance_profile: false
+    multi_customer: true
+  standard:
+    reference_hardware: "16 核 64GB 及以上"
+    nodes: { min: 1, max: 2 }
+    isolation_levels: [shared, isolated]
+    sandbox: microvm
+    high_availability: false
+    local_inference: true
+    performance_profile: true
+    multi_customer: true
+  cluster:
+    reference_hardware: "每节点不低于小型档"
+    nodes: { min: 3 }
+    isolation_levels: [shared, isolated, dedicated]
+    sandbox: microvm
+    high_availability: true
+    local_inference: true
+    performance_profile: true
+    multi_customer: true
+
+# 各部署形态的约束
+deployment_forms:
+  cloud_hosted:
+    allowed_sizes: [micro, small, standard, cluster]
+    default_isolation: isolated
+    notes: 用微型档时一客户一实例，客户之间靠云主机隔离
+  private_online:
+    allowed_sizes: [micro, small, standard, cluster]
+    default_isolation: shared
+  private_offline:
+    allowed_sizes: [standard, cluster]
+    default_isolation: shared
+    notes: 安装包自带本地推理模块
+
+# 交叉规则
+rules:
+  - id: F01
+    rule: 多个互不信任的客户共用一套集群时，规格档位不低于 small，隔离等级为 isolated 或 dedicated，节点支持微虚拟机
+  - id: F02
+    rule: micro 档只服务一个单位
+  - id: F03
+    rule: private_offline 形态的规格档位不低于 standard
+  - id: F04
+    rule: "profile: performance 的负载要求规格档位不低于 standard"
+  - id: F05
+    rule: "profile: performance 的负载在任何隔离等级下都独占所分配的核心和设备，占用量计入租户配额；资源不足时调度失败，不降级为非独占"
+  - id: F06
+    rule: 需要不同引擎版本并存的租户必须使用独立数据实例（instance 为 dedicated）
+  - id: F07
+    rule: 指定了引擎版本的 Data 对象（原版托管）必须使用独立数据实例
+
+# 部署形态、规格档位、数据分级三者联合得出的模型去向。
+#   cloud               走云端模型
+#   local               走本地模型（离线形态随包自带）
+#   local_if_installed  装了本地推理模块才能用，否则拒绝
+#   reject              该组合下没有合法去向，涉及这类数据的模型调用一律被拒绝
+# 本表可由 routing-matrix.yaml 和上面的 size_profiles 推导出来，校验器会重新推导并比对。
+# 安装和升降档时，结果为 reject 或 local_if_installed 的格子要告知用户（见 DG07）。
+ai_availability:
+  cloud_hosted:
+    micro:    { public: cloud, internal: cloud, confidential: reject,             personal: reject }
+    small:    { public: cloud, internal: cloud, confidential: reject,             personal: reject }
+    standard: { public: cloud, internal: cloud, confidential: local_if_installed, personal: local_if_installed }
+    cluster:  { public: cloud, internal: cloud, confidential: local_if_installed, personal: local_if_installed }
+  private_online:
+    micro:    { public: cloud, internal: cloud, confidential: reject,             personal: reject }
+    small:    { public: cloud, internal: cloud, confidential: reject,             personal: reject }
+    standard: { public: cloud, internal: cloud, confidential: local_if_installed, personal: local_if_installed }
+    cluster:  { public: cloud, internal: cloud, confidential: local_if_installed, personal: local_if_installed }
+  private_offline:
+    standard: { public: local, internal: local, confidential: local, personal: local }
+    cluster:  { public: local, internal: local, confidential: local, personal: local }
+
+# 安全底线：任何档位、任何部署形态都不降级。
+security_floor:
+  - { id: SF01, rule: 租户之间密钥独立 }
+  - { id: SF02, rule: 租户之间网络默认拒绝 }
+  - { id: SF03, rule: 审计不丢，允许本地缓冲后补记，不允许跳过 }
+  - { id: SF04, rule: 不可信代码只在强隔离沙箱中运行，没有沙箱就不运行 }
+  - { id: SF05, rule: confidential 和 personal 分级的数据不送云端模型，不返回外部 Harness（只返回成败和条数） }
+  - { id: SF06, rule: 高风险动作必须由人确认 }
+
+# 允许随档位降级的项目。降级时在安装和升降档时告知用户。
+degradable:
+  - { id: DG01, item: 高可用 }
+  - { id: DG02, item: 节点间加密 }
+  - { id: DG03, item: 沙箱由微虚拟机降为加固容器 }
+  - { id: DG04, item: 监测数据保留期 }
+  - { id: DG05, item: 平台与业务共用数据库实例 }
+  - { id: DG06, item: 原版托管引擎只有托管级能力 }
+  - { id: DG07, item: 没有本地模型时，涉及 confidential 和 personal 数据的模型调用被拒绝（micro 和 small 档无法运行本地模型） }

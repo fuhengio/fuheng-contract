@@ -1,0 +1,214 @@
+# 符衡契约 Fuheng Contract
+
+**以符验真，以衡定度。** An open core. Capabilities by contract.
+
+符衡（Fuheng）是面向 AI 的基础设施控制面。业务用户通过 AI 搭建和维护业务系统，数据库、存储、网络、模型等能力由各自的提供者按契约接入，控制面负责统一调度、审计和计量。
+
+本仓库是符衡的**契约规范**：一组机器可读的定义，规定能力提供者怎样接入、平台对象怎样描述、哪些动作可以自动执行、哪些数据可以送往云端模型。内核、提供者适配器和合规测试都以它为准。
+
+- 想了解整体设计：读 [架构概览](docs/architecture.md)。
+- 想开发一个能力提供者：从下面的"契约的七个部分落在哪里"和 [lifecycle/](lifecycle/) 开始。
+- 想确认规范自身是一致的：运行下面的自检。
+
+## 快速上手
+
+```powershell
+pip install pyyaml jsonschema
+python tools/validate.py
+```
+
+在仓库根目录运行，需要 Python 3.9 及以上（目前只在 3.13 上验证过）。输出末尾是"全部通过"即表示规范自身一致。
+
+## 基本信息
+
+| 项 | 内容 |
+|---|---|
+| 版本 | v0（初稿） |
+| 许可证 | Apache-2.0。全文见 [LICENSE](LICENSE)，署名与商标声明见 [NOTICE](NOTICE)，名称使用规则见 [TRADEMARK.md](TRADEMARK.md) |
+| 日期 | 2026-12-01 |
+| 对应文档 | [架构概览](docs/architecture.md) |
+| 状态 | 初稿。自检通过；可执行的合规测试套件和 CRD 尚未编写 |
+
+本规范是架构文档里"契约"的机器可读版本。内核、提供者适配器、合规测试都以它为准。架构文档讲原因和取舍，这里只给定义。
+
+## 目录
+
+| 路径 | 内容 | 格式 |
+|---|---|---|
+| [docs/architecture.md](docs/architecture.md) | 架构概览：设计原则、对象模型、契约框架、多租户、数据层、安全、路线图 | 文档 |
+| [registry/enums.yaml](registry/enums.yaml) | 权威枚举表，所有枚举值的唯一出处 | YAML |
+| [registry/capabilities.yaml](registry/capabilities.yaml) | 能力目录 | YAML |
+| [registry/action-classes.yaml](registry/action-classes.yaml) | 动作类别、风险等级、恢复类白名单、累计规则 | YAML |
+| [registry/routing-matrix.yaml](registry/routing-matrix.yaml) | 数据分级到模型路由的映射 | YAML |
+| [registry/feasibility.yaml](registry/feasibility.yaml) | 部署形态与档位的可行组合、安全底线 | YAML |
+| [registry/marketplace.yaml](registry/marketplace.yaml) | 应用市场规则：包的种类、可信等级、准入检查、授权到期行为 | YAML |
+| [schemas/](schemas/) | 八个对象、Provider、Plan、计量事件、审计记录的字段定义 | JSON Schema（2020-12），以 YAML 书写 |
+| [lifecycle/lifecycle.proto](lifecycle/lifecycle.proto) | 内核与提供者之间的生命周期接口 | Protocol Buffers 3 |
+| [lifecycle/semantics.md](lifecycle/semantics.md) | 各方法的幂等、超时、失败语义 | 文档 |
+| [conformance/assertions.yaml](conformance/assertions.yaml) | 合规测试断言清单，分托管级和完整级 | YAML |
+| [examples/valid/](examples/valid/) | 正例，含支付、物联网和多应用租户等典型系统的片段 | YAML |
+| [examples/invalid/](examples/invalid/) | 反例，每个文件第一行写明预期在哪一层失败 | YAML |
+| [examples/routing-cases.yaml](examples/routing-cases.yaml) | 模型路由求值用例，内核的路由实现必须得出同样的结果 | YAML |
+| [tools/validate.py](tools/validate.py) | 自检脚本，同时是语义规则和路由求值的参考实现 | Python |
+
+## 契约的七个部分落在哪里
+
+| 部分 | 定义所在 |
+|---|---|
+| 能力接口 | `registry/capabilities.yaml`（沿用事实标准，不另行定义协议） |
+| 生命周期 | `lifecycle/lifecycle.proto`、`lifecycle/semantics.md` |
+| 可观测 | `conformance/assertions.yaml` 的 OB 部分；Provider 清单的 `metrics` |
+| 安全 | `conformance/assertions.yaml` 的 SE 部分；Provider 清单的 `network`；`registry/feasibility.yaml` 的安全底线 |
+| 运维动作 | `registry/action-classes.yaml`；Provider 清单的 `actions`；`ExecuteAction` 方法 |
+| 性能 | `conformance/assertions.yaml` 的 PF 部分；Provider 清单的 `benchmark`、`resources` |
+| 数据 | `lifecycle.proto` 的数据能力方法；`conformance/assertions.yaml` 的 DA 部分 |
+
+## 对象一览
+
+| 对象 | schema | 作用域 |
+|---|---|---|
+| App | [app.schema.yaml](schemas/app.schema.yaml) | 项目和环境 |
+| Data | [data.schema.yaml](schemas/data.schema.yaml) | 项目和环境 |
+| Job | [job.schema.yaml](schemas/job.schema.yaml) | 项目和环境 |
+| Route | [route.schema.yaml](schemas/route.schema.yaml) | 项目和环境 |
+| Model | [model.schema.yaml](schemas/model.schema.yaml) | 租户、项目、环境或平台 |
+| Policy | [policy.schema.yaml](schemas/policy.schema.yaml) | 租户、项目、环境或平台 |
+| Agent | [agent.schema.yaml](schemas/agent.schema.yaml) | 租户、项目、环境或平台 |
+| Secret | [secret.schema.yaml](schemas/secret.schema.yaml) | 租户、项目、环境或平台 |
+| Provider | [provider.schema.yaml](schemas/provider.schema.yaml) | 平台 |
+| Plan | [plan.schema.yaml](schemas/plan.schema.yaml) | 租户或平台；存放在版本历史库 |
+| MeteringEvent、AuditRecord | [records.schema.yaml](schemas/records.schema.yaml) | 租户或平台；只追加 |
+| Package | [package.schema.yaml](schemas/package.schema.yaml) | 应用市场里的包，分能力包和应用包 |
+| Entitlement | [entitlement.schema.yaml](schemas/entitlement.schema.yaml) | 商业包的授权 |
+
+所有对象的结构都是 `apiVersion`、`kind`、`metadata`、`spec`。所有 schema 都不允许未声明的字段。
+
+## 语义规则
+
+有些规则 JSON Schema 表达不了，由校验器检查。内核的准入校验必须实现同样的规则。
+
+| 编号 | 对象 | 规则 |
+|---|---|---|
+| R1 | Data | `protocol` 必须在 `model_protocols[model]` 内 |
+| R2 | Policy | 路由策略不得把路由矩阵中禁止走云端的分级路由到云端 |
+| R3 | Provider | `implements.capability` 必须在能力目录内 |
+| R4 | Provider、Policy | 动作类别必须在动作类别表内 |
+| R5 | Data | 指定了 `engine` 的对象必须使用独立实例 |
+| R6 | Model | 云端模型的 `allowedDataClasses` 不得包含禁止走云端的分级 |
+| R7 | Policy | 审批策略只能收紧，不能把动作的审批要求放宽 |
+| R8 | Agent | `operations` 类型只能出现在平台作用域 |
+| R9 | Provider | 合规级别必须是该能力允许的级别 |
+| R10 | Model | 云端模型每个供应商的地域必须全部在驻留范围之内 |
+| R11 | Provider | 可调参数不得涉及加密、认证、审计等（按禁止模式匹配）；声明了调参动作就必须有可调参数清单 |
+| R12 | Provider | 不走计划的类别必须用平台规定的动作名，且不得自带参数格式；走计划的动作必须声明参数格式 |
+| P1 | Plan | 已批准的计划，批准的哈希必须等于计划哈希 |
+| P2 | Plan | 没有价目表时不得给出金额 |
+| P3 | Plan | 含不可完全回滚的步骤时，计划必须由人确认。可回滚性取自动作类别表，步骤不得自报 |
+| P4 | Plan | 步骤的动作类别必须存在且属于走计划的类别 |
+| P5 | Plan | 计划的风险等级不得低于各步骤中最高的 |
+| P6 | Plan | 计划的审批方式不得弱于任一步骤动作类别的要求；需人确认的计划必须由人批准 |
+| P8 | Plan | 累计分值不得低于各步骤权重之和；达到阈值时必须标记升级并由人确认 |
+| M1 | Package | 能力包内嵌的提供者清单必须通过 Provider 的全部语义规则 |
+| M2 | Package | 应用包依赖的能力必须在能力目录内，级别必须是该能力允许的 |
+| M3 | Package | 商业包和收费的包必须要求授权 |
+| M4 | Package | 已验证和已认证的能力包合规状态必须是通过；已认证的包必须有技术支持信息 |
+| M5 | Package | 按用量计费的包必须列出计量项 |
+| M6 | Package | 强著佐权许可证的第三方组件必须标记为需要审查 |
+| M7 | Package | 参考能力包必须开源、免费、不需要授权 |
+| E1 | Entitlement | 结束时间必须晚于开始时间 |
+
+注册表自身也有一组固定的检查，写在校验器里，包括：
+
+- 路由矩阵的每一格不得低于校验器里的最低严格程度；每一级都必须有合法去向。
+- 矩阵是最终裁决；本地不可用时拒绝，不改发云端。
+- 外部 Harness 必须有默认出站上限。
+- 高风险动作和不可完全回滚的动作必须人确认。
+- 不走计划的动作必须可回滚、有频率上限、由平台规定动作名和参数。
+- 恢复类白名单只有三种；故障切换必须有内核的事前和事后核对。
+- 生产环境里由策略决定的动作，默认需人确认。
+- 无人值守只执行实际生效审批方式为自动的动作，且都要事后复核。
+- 部署形态、档位、分级的联合表必须与矩阵推导结果一致。
+- 离线形态默认路由为本地；每个规格档位都必须有强隔离沙箱。
+
+## 权威表与对象自报字段的关系
+
+安全判据只取自注册表，不取自对象自己填的字段。
+
+| 判据 | 唯一出处 | 对象里能写什么 |
+|---|---|---|
+| 某级数据能否走云端 | `routing-matrix.yaml` 的矩阵 | Policy 只能在矩阵允许的范围内选择；写了也放不开 |
+| 云端模型能接收什么 | 矩阵，加上 Model 必填的分级白名单和驻留范围 | 不填不等于不限制，校验不通过 |
+| 动作的风险、审批、可回滚性 | `action-classes.yaml` | Plan 的步骤和 Provider 的动作都不得自报 |
+| 不走计划的动作叫什么、带什么参数 | `action-classes.yaml` 的 `standard_action` | 提供者不得自定义 |
+| 累计分值 | 内核按 `cumulative` 计算 | Plan 里的值由内核写入 |
+
+两张表里的规则由内核在运行时执行，对应的测试要求列在 `conformance/assertions.yaml` 的 `kernel_assertions`（KN-01 到 KN-13）。内核尚未实现，这些断言目前只是要求。
+
+## 自检
+
+```powershell
+python tools/validate.py
+```
+
+需要 Python 3 以及 PyYAML、jsonschema 两个库。脚本检查七件事：
+
+1. 注册表之间互相对得上，且不低于安全底线。
+2. schema 里每个带 `x-enum-ref` 的枚举与 `registry/enums.yaml` 完全一致。
+3. `examples/valid` 下的文件全部通过。
+4. `examples/invalid` 下的文件各自在声明的那一层失败。
+5. `examples/routing-cases.yaml` 的每个用例按参考实现得出预期结果，且敏感数据在任何用例里都不会被路由到云端。
+6. 变异自检：故意把注册表改松 33 处，确认第 1 步每一处都能发现。
+7. 每个 YAML、Python、proto 源文件开头都有 Apache 2.0 许可声明。
+
+自检通过只说明规范自身一致、已知的绕过方式被堵住，不说明规范没有别的漏洞。
+
+修改规范后必须重跑并通过。
+
+## 版本规则
+
+| 变更类型 | 版本处理 |
+|---|---|
+| 新增可选字段、新增枚举值、新增动作类别、新增能力、新增断言（只对新登记的提供者生效） | 次版本加一（v0.1、v0.2），向后兼容 |
+| 删除或重命名字段、删除枚举值、字段由可选改必填、收紧已有字段的取值、改变方法语义 | 主版本加一，不兼容 |
+| 放宽安全相关规则（路由矩阵、恢复类白名单、安全底线、动作的审批要求） | 不属于普通版本变更，需审批人单独批准 |
+
+- Provider 清单用 `implements.contractVersion` 声明它实现的版本。内核同时支持当前主版本和上一个主版本。
+- v0 阶段不承诺兼容，任何变更都可能不兼容；进入 v1 后上表生效。
+
+## 已知缺口
+
+以下内容不在这一版里，或尚未验证。
+
+| 缺口 | 说明 |
+|---|---|
+| CRD | 采用方案 B 后八个对象以 K8s 自定义资源存储。CRD 要求 schema 不含引用，需要从这里的 JSON Schema 展开生成，生成工具未写 |
+| proto 未经编译 | 编写本规范的机器上没有 protoc，`lifecycle.proto` 只经过人工检查，没有编译验证 |
+| 可执行的合规测试 | `assertions.yaml` 只是断言清单，测试套件是阶段 1 的工作 |
+| API 组名 | 组名为 `fuheng.dev`。v0 阶段组名和版本号都可能调整 |
+| 暂定数值 | 恢复类动作的频率上限、累计规则的权重和阈值、各方法的默认超时都是暂定值，待实测 |
+| 意图工具的接口 | Harness 接入层的六个意图工具（plan、apply、status、diagnose、catalog、query）只登记了名称，参数和返回值未定义 |
+| 事件总线的事件格式 | 只定义了计量事件和审计记录，漂移、告警等事件的格式未定义 |
+| 价目表 | 结构未定义；Plan 里只留了 `priceBookVersion` 引用 |
+| 应用市场的服务端接口 | 这里只定义了包、授权和规则，目录查询、上架、下载的接口未定义 |
+| 签名与授权的格式 | 签名算法、密钥分发、吊销方式未定义；`signature.value` 目前只是占位 |
+| 包的打包格式 | 包以什么形式存放和传输（倾向 OCI 制品）、应用包的模板语法未定义 |
+| 上架审核流程 | 发布者身份核实、已验证和已认证等级的评定流程未定义 |
+| 第三方发布者的结算 | 分成与结算属于商业流程，不在契约范围内 |
+| 哈希的计算方法 | Plan 的 `hash` 和审计记录哈希链的规范化与计算方法未定义 |
+| 字段级数据分级 | v0 只支持对象级 |
+| 跨对象引用检查 | 校验器不检查引用的对象是否存在（如 Route 指向的 App、端口名），这要在有完整项目描述时由内核检查 |
+| 内核一侧的断言未实现 | `kernel_assertions` 的 13 条要求内核实现后才能验证 |
+| 动作的真实副作用 | 规范能约束动作的名称、参数和类别，约束不了提供者实际做了什么。这要靠合规测试（AC-02、AC-03）和提供者准入（签名、认证发行版），测试未编写前是一个真实的缺口 |
+| 复制延迟的来源 | 故障切换前内核核对的复制延迟只能经由提供者读取，内核无法独立验证 |
+| 其他出站通道 | 路由矩阵只管模型调用和外部 Harness 的返回值。日志、错误信息、监测数据里可能带出的业务数据没有对应的分级规则；备份只规定了去向 |
+| 分级标错 | 对象级粒度下，数据被错标为 `internal` 就会走云端和进缓存。目前的应对是推断从严加用户确认，没有内容检测 |
+
+## 安全规则变更记录
+
+版本规则规定，放宽安全相关规则需审批人单独批准。
+
+| 日期 | 变更 | 相对于 | 批准 |
+|---|---|---|---|
+| 2026-12-01 | 无人值守期间允许执行的动作，由"只有恢复类"放宽为"实际生效审批方式为自动的动作"，默认包含恢复类和调整类 | 架构文档 10.4 原文 | 项目维护者于 2026-12-01 批准。理由：自动扩缩容和定时备份不应因为没人在场而停止。配套收紧：调整类增加频率上限、平台规定的动作名和参数、禁止的副作用、事后核对和事后复核 |
+
+这项放宽在初稿里就已写入，但当时没有标明，后经审查补记。

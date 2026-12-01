@@ -1,0 +1,16 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+# expect: schema  可调参数必须给出上下限
+apiVersion: fuheng.dev/v0
+kind: Provider
+metadata: { name: unbounded, scope: platform }
+spec:
+  implements: { capability: data.relational, contractVersion: v0, protocols: [mysql] }
+  form: service
+  conformance: { level: hosted, status: pending }
+  network: { listens: [3306] }
+  actions:
+    - { name: tune, class: tune.parameter }
+  tunables:
+    - { name: max_connections }

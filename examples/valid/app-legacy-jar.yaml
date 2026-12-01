@@ -1,0 +1,20 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+# 只有已编译 jar 包的老应用：制品来源、指定 JDK 8、首次启动建表、日志写文件
+apiVersion: fuheng.dev/v0
+kind: App
+metadata: { name: legacy-core, tenant: acme, project: legacy, env: prod }
+spec:
+  source:
+    type: artifact
+    artifact: "artifact://acme/legacy-core-1.0.2.jar"
+    runtime: jdk8
+  ports:
+    - { name: rpc, port: 20880, protocol: tcp }
+  health: { tcp: true, startupTimeout: 180s }
+  replicas: { min: 1, max: 1 }
+  resources: { cpu: "1", memory: 1Gi }
+  logs: { files: ["/app/logs/*.log"], level: info }
+  init:
+    - { name: schema, command: ["java", "-jar", "/app/app.jar", "--init-schema"], timeout: 10m }

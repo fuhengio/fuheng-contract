@@ -1,0 +1,20 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+# expect: schema  授权必须有签名
+apiVersion: fuheng.dev/v0
+kind: Entitlement
+id: ent-4c1d9e7a
+issuer: official-marketplace
+issuedAt: '2026-12-01T00:00:00Z'
+notBefore: '2026-12-01T00:00:00Z'
+notAfter: '2027-12-01T00:00:00Z'
+subject:
+  installation: inst-7f3a9c21
+package:
+  name: pg-standard
+  publisher: fuheng
+  versions: '>=0.1.0 <1.0.0'
+limits:
+  nodes: 3
+  tenants: 10

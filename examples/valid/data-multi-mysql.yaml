@@ -1,0 +1,16 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+# 多应用租户 · 租户内各应用共用的 MySQL：原版托管，含个人用户资料
+apiVersion: fuheng.dev/v0
+kind: Data
+metadata: { name: shared-mysql, tenant: tenant-multi, project: base, env: prod, aliases: [legacy-mysql] }
+spec:
+  model: relational
+  protocol: mysql
+  data_class: personal
+  engine: { name: mysql, version: "8.0" }
+  instance: dedicated
+  scale: manual
+  resources: { cpu: "2", memory: 4Gi }
+  backup: { schedule: "0 3 * * *", retention: 14d }

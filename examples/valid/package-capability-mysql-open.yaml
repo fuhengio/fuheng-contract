@@ -1,0 +1,94 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+# 开源的参考能力包：免费，不需要授权；所含引擎的许可证标记为需要审查
+apiVersion: fuheng.dev/v0
+kind: Package
+metadata:
+  name: mysql-hosted
+  publisher: community
+  version: 0.1.0
+spec:
+  type: capability
+  title: MySQL 托管级（参考实现）
+  category: 数据库
+  compatibility:
+    contract:
+    - v0
+    kernel: '>=0.1'
+    arch:
+    - amd64
+    sizeProfiles:
+    - small
+    - standard
+    - cluster
+    deploymentForms:
+    - cloud_hosted
+    - private_online
+    - private_offline
+  licensing:
+    type: open_source
+    license: Apache-2.0
+    thirdParty:
+    - name: MySQL Community Server
+      license: GPL-2.0-only
+      reviewRequired: true
+    pricing:
+      model: free
+    entitlementRequired: false
+  trust:
+    tier: community
+    signature:
+      keyId: publisher-key-1
+      value: MEUCIQDexamplesignaturevalue0000
+    sbom: sbom://mysql-hosted/0.1.0
+  artifacts:
+  - name: adapter
+    image: registry.local/mysql-hosted-adapter@sha256:3cd50fcf2b87c3169991182bbecc8f6e458a3056763a11efba2829da8f04553c
+  capability:
+    provider:
+      implements:
+        capability: data.relational
+        contractVersion: v0
+        protocols:
+        - mysql
+      form: service
+      conformance:
+        level: hosted
+        status: pending
+      engine:
+        name: mysql
+        versions:
+        - '5.7'
+        - '8.0'
+        endOfLife:
+        - '5.7'
+      image: registry.local/mysql
+      adapter: registry.local/mysql-hosted-adapter:0.1
+      arch:
+      - amd64
+      sizeProfiles:
+      - small
+      - standard
+      - cluster
+      resources:
+        cpu: 500m
+        memory: 512Mi
+      network:
+        listens:
+        - 3306
+        connects:
+        - data.object
+      actions:
+      - name: restart
+        class: recover.restart
+      - name: restore_full
+        class: data.restore
+        paramsSchema:
+          type: object
+          required:
+          - backup_id
+          properties:
+            backup_id:
+              type: string
+      runbook: ./runbook.md

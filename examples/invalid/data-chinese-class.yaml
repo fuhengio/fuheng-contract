@@ -1,0 +1,11 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+# expect: schema  数据分级只能用四个英文枚举
+apiVersion: fuheng.dev/v0
+kind: Data
+metadata: { name: orders, tenant: acme, project: order-system, env: prod }
+spec:
+  model: relational
+  protocol: postgres
+  data_class: 机密

@@ -1,0 +1,14 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+apiVersion: fuheng.dev/v0
+kind: Data
+metadata: { name: jetlinks-es, tenant: tenant-jetlinks, project: jetlinks, env: prod }
+spec:
+  model: search
+  protocol: elasticsearch
+  data_class: internal
+  engine: { name: elasticsearch, version: "6.8.23" }
+  instance: dedicated
+  scale: manual
+  resources: { cpu: "2", memory: 4Gi }

@@ -1,0 +1,24 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+# Jeepay 支付网关：从代码仓库构建，Java 17
+apiVersion: fuheng.dev/v0
+kind: App
+metadata: { name: payment, tenant: tenant-jeepay, project: jeepay, env: prod }
+spec:
+  source: { type: repo, repo: "git://repo.internal/jeepay/jeepay.git", ref: main, path: jeepay-payment, stack: java-spring-boot }
+  ports:
+    - { name: http, port: 9216 }
+  health: { path: /actuator/health, startupTimeout: 120s }
+  replicas: { min: 1, max: 3 }
+  resources: { cpu: "1", memory: 1Gi }
+  env:
+    - { name: SPRING_PROFILES_ACTIVE, value: prod }
+    - { name: DB_PASSWORD, secretRef: { secret: jeepay-db, key: password } }
+  dependsOn:
+    - { kind: Data, name: jeepay-mysql }
+    - { kind: Data, name: jeepay-redis }
+    - { kind: Data, name: jeepay-mq }
+  egress:
+    - { host: api.mch.weixin.qq.com, ports: [443] }
+  gracefulShutdown: 30s

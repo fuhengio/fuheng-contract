@@ -1,0 +1,12 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+# expect: schema  云端模型不写分级白名单、驻留范围和供应商地域（已知的绕过方式）
+apiVersion: fuheng.dev/v0
+kind: Model
+metadata: { name: open-model, tenant: acme }
+spec:
+  location: cloud
+  purpose: chat
+  providers:
+    - { provider: provider-a, model: chat-large, version: "2026-09" }

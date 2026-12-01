@@ -1,0 +1,115 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: https://fuheng.dev/contract/v0/app.schema.yaml
+title: App
+description: 长期运行的服务。必须满足应用契约（架构文档 6.7）。
+
+type: object
+additionalProperties: false
+required: [apiVersion, kind, metadata, spec]
+properties:
+  apiVersion: { $ref: 'common.schema.yaml#/$defs/apiVersion' }
+  kind: { const: App }
+  metadata: { $ref: 'common.schema.yaml#/$defs/projectMetadata' }
+  spec:
+    type: object
+    additionalProperties: false
+    required: [source]
+    properties:
+      source: { $ref: 'common.schema.yaml#/$defs/source' }
+
+      ports:
+        description: 应用监听的端口。第一个端口通过环境变量 PORT 注入。
+        type: array
+        minItems: 1
+        items:
+          type: object
+          additionalProperties: false
+          required: [name, port]
+          properties:
+            name: { $ref: 'common.schema.yaml#/$defs/name' }
+            port: { type: integer, minimum: 1, maximum: 65535 }
+            protocol: { enum: [http, tcp, udp], x-enum-ref: route_type, default: http }
+
+      health:
+        type: object
+        additionalProperties: false
+        properties:
+          path: { type: string, description: HTTP 健康检查路径 }
+          port: { $ref: 'common.schema.yaml#/$defs/name', description: 端口名；省略时取第一个端口 }
+          tcp: { type: boolean, description: 无 HTTP 接口时用 TCP 探活 }
+          startupTimeout: { $ref: 'common.schema.yaml#/$defs/duration' }
+
+      replicas:
+        description: 允许的副本数区间。在区间内的自动扩缩不算漂移。
+        $ref: 'common.schema.yaml#/$defs/range'
+
+      scaleToZero:
+        type: boolean
+        default: false
+
+      resources: { $ref: 'common.schema.yaml#/$defs/resources' }
+
+      profile:
+        enum: [standard, performance]
+        x-enum-ref: performance_profile
+        default: standard
+
+      env:
+        type: array
+        items: { $ref: 'common.schema.yaml#/$defs/envVar' }
+
+      dependsOn:
+        description: 启动依赖。被依赖的对象健康后才启动本应用。
+        type: array
+        items: { $ref: 'common.schema.yaml#/$defs/objectRef' }
+
+      init:
+        description: 初始化任务。每个应用版本只执行一次，必须可重复执行而不出错；失败则该版本不上线。
+        type: array
+        items:
+          type: object
+          additionalProperties: false
+          required: [name, command]
+          properties:
+            name: { $ref: 'common.schema.yaml#/$defs/name' }
+            command:
+              type: array
+              minItems: 1
+              items: { type: string }
+            timeout: { $ref: 'common.schema.yaml#/$defs/duration' }
+
+      egress:
+        description: 允许访问的外部主机。未列出的一律拒绝。
+        type: array
+        items:
+          type: object
+          additionalProperties: false
+          required: [host]
+          properties:
+            host: { type: string }
+            ports:
+              type: array
+              items: { type: integer, minimum: 1, maximum: 65535 }
+
+      gracefulShutdown: { $ref: 'common.schema.yaml#/$defs/duration' }
+
+      logs:
+        description: 日志采集。标准输出总是采集；老应用写到文件里的日志在这里声明路径。
+        type: object
+        additionalProperties: false
+        properties:
+          files:
+            description: 容器内的日志文件路径，支持通配符
+            type: array
+            items: { type: string, pattern: '^/' }
+          level:
+            description: 采集的最低级别。生产环境默认 info。
+            enum: [debug, info, warn, error]
+            x-enum-ref: log_level
+          multiline:
+            description: 是否把多行的异常堆栈合并成一条
+            type: boolean
+            default: true

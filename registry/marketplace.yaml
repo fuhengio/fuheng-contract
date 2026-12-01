@@ -1,0 +1,108 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+# 应用市场规则。能力和应用都以"包"的形式经应用市场装载。
+# 品牌对应：官方应用市场为符衡枢纽 Fuheng Hub；商业能力包的目录为符衡能力 Fuheng Caps；参考能力包属于符衡内核 Fuheng Core。
+# 包的字段定义见 schemas/package.schema.yaml，授权见 schemas/entitlement.schema.yaml。
+# 对应架构文档 6.8、21.3。
+apiVersion: fuheng.dev/v0
+kind: MarketplaceRules
+
+# 两种包。安装、升级、卸载都是走计划的变更，动作类别见 action-classes.yaml。
+package_kinds:
+  capability:
+    title: 能力包
+    contains: 一个提供者清单（Provider）、它的适配器和引擎镜像
+    install_scope: platform
+    installed_by: platform_admin
+    install_action: package.install_capability
+    upgrade_action: package.upgrade_capability
+    uninstall_action: package.uninstall
+  app:
+    title: 应用包
+    contains: 一组对象描述的模板（App、Data、Route、Job、Policy、Agent）及其参数
+    install_scope: tenant
+    installed_by: tenant_admin
+    install_action: package.install_app
+    upgrade_action: package.upgrade_app
+    uninstall_action: package.uninstall
+
+# 可信等级
+tiers:
+  community:
+    title: 社区
+    requires: [发布者签名, 物料清单, 自动扫描通过]
+  verified:
+    title: 已验证
+    requires: [发布者身份已核实, 发布者签名, 物料清单, 自动扫描通过, 能力包的合规测试通过]
+  certified:
+    title: 已认证
+    requires: [已验证等级的全部要求, 由平台方测试并纳入认证发行版, 有技术支持承诺]
+
+# 各环境允许安装的最低可信等级。能力包运行在平台作用域、权限高，生产环境不接受社区级。
+min_tier:
+  capability: { dev: community, preview: community, prod: verified }
+  app:        { dev: community, preview: community, prod: community }
+
+# 安装前的准入检查，按顺序执行，任一项不通过则不生成计划。
+admission_checks:
+  - { id: AD01, check: 包的签名有效，签名者是受信任的发布者 }
+  - { id: AD02, check: 包声明兼容当前的契约版本和内核版本 }
+  - { id: AD03, check: 包支持当前的芯片架构、规格档位和部署形态 }
+  - { id: AD04, check: 可信等级不低于目标环境的最低要求 }
+  - { id: AD05, check: 能力包的提供者清单通过 schema 和语义规则；合规状态满足其可信等级的要求 }
+  - { id: AD06, check: 应用包所需的能力都已具备，或可以从已配置的来源装载 }
+  - { id: AD07, check: 包申请的权限不超过该类包的上限 }
+  - { id: AD08, check: 需要授权的包有一份有效的授权，且没有超出授权的限额 }
+  - { id: AD09, check: 第三方组件的许可证都已列明；标记为需要审查的已由管理员确认 }
+  - { id: AD10, check: 应用包声明了它将存放的数据的分级和需要的对外访问 }
+  - { id: AD11, check: 所有镜像都按摘要锁定，摘要与包内记录一致 }
+
+# 应用包的权限上限。应用包只能在租户内创建对象。
+app_permission_ceiling:
+  scope: tenant
+  forbidden:
+    - 创建平台作用域的对象
+    - 申请特权运行
+    - 引用其他租户的对象
+    - 自带提供者清单或声明运维动作
+    - 修改租户已有的 Policy
+
+# 授权。商业包需要授权才能安装和升级。
+entitlement:
+  # 用签名离线校验，不要求运行环境能连到应用市场
+  verification: offline_signature
+  phone_home_required: false
+  # 到期后的行为：不影响已在运行的业务，数据随时可以导出
+  on_expiry:
+    new_install: deny
+    upgrade: deny
+    running_instances: continue
+    data_export: always_allowed
+    grace_days: 30
+  # 按用量计费的包：用量取自平台的用量账本，离线环境定期导出带签名的用量报告
+  usage_reporting: usage_ledger
+
+# 包的来源。可以同时配置多个，按顺序查找。
+sources:
+  - { id: official,            title: 官方应用市场符衡枢纽 Fuheng Hub }
+  - { id: private_mirror,      title: 官方市场的私有镜像 }
+  - { id: enterprise_internal, title: 企业自建的内部市场 }
+  - { id: offline_bundle,      title: 离线包（含全部镜像和授权文件） }
+
+# 参考能力包：随开源版一起提供，使开源的核心不依赖任何商业包就能独立运行。
+# 它们本身开源、免费、不需要授权，同时是第三方开发能力包的样板。
+# 商业版提供的是这些能力的完整级实现（高可用、时间点恢复、分支、变更数据流）和更多种类的能力。
+reference_set:
+  publisher: fuheng
+  packages:
+    - { name: pg-hosted,     capability: data.relational, level: hosted, note: PostgreSQL 单实例，定时全量备份 }
+    - { name: object-hosted, capability: data.object,     level: hosted, note: 单节点对象存储 }
+    - { name: cache-hosted,  capability: data.kv,         level: hosted, note: 兼容 Redis 的单实例缓存 }
+    - { name: ingress-basic, capability: net.ingress,     level: full,   note: 入口网关基础版，域名、证书、四层端口 }
+  # 运行任何负载都需要的底座，随核心提供，不经应用市场装载
+  substrate: [compute.k8s, compute.container, net.mesh]
+
+# 卸载的默认行为：保留数据。删除数据是单独的 data.delete 动作，必须人确认。
+uninstall:
+  keep_data_by_default: true

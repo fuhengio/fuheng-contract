@@ -1,0 +1,13 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+# expect: R2  策略不能把机密数据路由到云端
+apiVersion: fuheng.dev/v0
+kind: Policy
+metadata: { name: bad-routing, tenant: acme }
+spec:
+  type: model_routing
+  rules:
+    - when: { data_class: [confidential] }
+      use: cloud
+  default: { use: cloud }

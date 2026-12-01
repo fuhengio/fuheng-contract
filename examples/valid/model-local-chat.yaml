@@ -1,0 +1,11 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+apiVersion: fuheng.dev/v0
+kind: Model
+metadata: { name: local-chat, tenant: acme }
+spec:
+  location: local
+  purpose: chat
+  local: { model: local-chat-7b, version: "1.0" }
+  allowedDataClasses: [public, internal, confidential, personal]

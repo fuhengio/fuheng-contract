@@ -1,0 +1,15 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+# expect: R10  供应商的地域不在驻留范围之内
+apiVersion: fuheng.dev/v0
+kind: Model
+metadata: { name: abroad-model, tenant: acme }
+spec:
+  location: cloud
+  purpose: chat
+  providers:
+    - { provider: provider-a, model: chat-large, version: "2026-09", regions: [cn] }
+    - { provider: provider-c, model: chat-x, version: "1.0", regions: [us] }
+  allowedDataClasses: [public, internal]
+  residency: [cn]

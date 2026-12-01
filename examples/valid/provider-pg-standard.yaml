@@ -1,0 +1,35 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+apiVersion: fuheng.dev/v0
+kind: Provider
+metadata: { name: pg-standard, scope: platform }
+spec:
+  implements: { capability: data.relational, contractVersion: v0, protocols: [postgres] }
+  form: service
+  conformance: { level: full, status: pending, certified: true }
+  engine: { name: postgresql, versions: ["17"] }
+  image: "registry.local/postgres:17"
+  adapter: "registry.local/pg-adapter:0.1"
+  arch: [amd64, arm64]
+  sizeProfiles: [micro, small, standard, cluster]
+  resources: { cpu: 250m, memory: 256Mi }
+  network: { listens: [5432], connects: [data.object] }
+  actions:
+    - { name: restart, class: recover.restart }
+    - { name: failover, class: recover.failover }
+    - { name: scale_replica, class: scale.replica }
+    - name: restore_pitr
+      class: data.restore
+      paramsSchema:
+        type: object
+        required: [backup_id]
+        properties:
+          backup_id: { type: string }
+          point_in_time: { type: string }
+    - { name: tune, class: tune.parameter }
+  tunables:
+    - { name: shared_buffers_mb, min: 64, max: 65536, requiresRestart: true }
+    - { name: work_mem_mb, min: 1, max: 1024 }
+  benchmark: { suite: tpcc, hardwareRef: std-16c64g }
+  runbook: ./runbook.md

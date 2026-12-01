@@ -1,0 +1,11 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+# 设备接入：直接开放 TCP 端口
+apiVersion: fuheng.dev/v0
+kind: Route
+metadata: { name: mqtt, tenant: tenant-jetlinks, project: jetlinks, env: prod }
+spec:
+  type: tcp
+  target: { app: jetlinks, port: mqtt }
+  port: 1883

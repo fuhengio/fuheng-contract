@@ -1,0 +1,17 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+# 原版托管：指定 MySQL 8，独立实例，机密分级
+apiVersion: fuheng.dev/v0
+kind: Data
+metadata: { name: jeepay-mysql, tenant: tenant-jeepay, project: jeepay, env: prod }
+spec:
+  model: relational
+  protocol: mysql
+  data_class: confidential
+  engine: { name: mysql, version: "8.0" }
+  instance: dedicated
+  targets: { size: 50Gi, availability: "99.5%", recovery: { rpo: 24h, rto: 1h } }
+  scale: manual
+  resources: { cpu: "2", memory: 2Gi }
+  backup: { schedule: "0 3 * * *", retention: 14d }

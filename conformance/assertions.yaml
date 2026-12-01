@@ -1,0 +1,105 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+# 合规测试断言清单。提供者要登记为某个能力的提供者，必须通过其合规级别要求的全部断言。
+#
+#   level: hosted  托管级和完整级都要通过
+#   level: full    只有完整级要通过
+#
+# 这里只是断言清单，可执行的测试套件尚未编写（阶段 1 的工作）。
+# 对应架构文档 6.1、6.4、11.5，以及闸门 G04。
+apiVersion: fuheng.dev/v0
+kind: ConformanceAssertions
+
+assertions:
+  # ================= 能力接口 =================
+  - { id: IF-01, part: interface, level: hosted, statement: 用该协议的标准客户端能连接并完成基本读写 }
+  - { id: IF-02, part: interface, level: hosted, statement: 清单中声明的每个引擎版本都能安装并通过 IF-01 }
+  - { id: IF-03, part: interface, level: full,   statement: 通过该协议的兼容性测试集，不通过的用例全部列入已知差异清单 }
+
+  # ================= 生命周期 =================
+  - { id: LC-01, part: lifecycle, level: hosted, statement: Describe 的返回与 Provider 清单一致 }
+  - { id: LC-02, part: lifecycle, level: hosted, statement: Install、Start、Stop、Uninstall 按顺序执行后不留残余资源（keep_data 为 true 时只留数据卷） }
+  - { id: LC-03, part: lifecycle, level: hosted, statement: 同一个幂等键重复调用任一方法，返回同一个 Operation 且只执行一次 }
+  - { id: LC-04, part: lifecycle, level: hosted, statement: 幂等键相同而参数不同，返回 CONFLICT }
+  - { id: LC-05, part: lifecycle, level: hosted, statement: 每个会改变状态的方法在 dry_run 下不产生任何状态变化 }
+  - { id: LC-06, part: lifecycle, level: hosted, statement: 操作进行中杀掉适配器进程，重启后 GetOperation 仍能返回该操作，最终状态为 SUCCEEDED 或带 completed_substeps 的 PARTIAL }
+  - { id: LC-07, part: lifecycle, level: hosted, statement: 注入失败后 Operation 的 retry_safe 和 rollback_safe 与实际情况相符（按其声明重试或回滚能成功） }
+  - { id: LC-08, part: lifecycle, level: hosted, statement: 未实现的方法返回 UNSUPPORTED，不静默成功 }
+  - { id: LC-09, part: lifecycle, level: hosted, statement: 同一实例上并发发起两个会改变状态的操作，后到的返回 CONFLICT }
+  - { id: LC-10, part: lifecycle, level: hosted, statement: Configure 在 no_restart 为 true 且配置需要重启时返回 PRECONDITION_FAILED，实例未被重启 }
+  - { id: LC-11, part: lifecycle, level: hosted, statement: 重启宿主节点后实例自动恢复到健康状态，数据无丢失 }
+  - { id: LC-12, part: lifecycle, level: full,   statement: Upgrade 中途注入失败后，Rollback 能回到升级前的版本且数据完整 }
+  - { id: LC-13, part: lifecycle, level: full,   statement: Scale 在声明区间内增减副本和资源时，客户端请求不中断 }
+  - { id: LC-14, part: lifecycle, level: hosted, statement: 超过 deadline 后操作停止并返回 DEADLINE_EXCEEDED }
+
+  # ================= 备份与恢复 =================
+  - { id: BK-01, part: backup, level: hosted, statement: Backup 产生的全量备份经 Restore 恢复到新实例后，数据与备份时刻一致 }
+  - { id: BK-02, part: backup, level: hosted, statement: VerifyBackup 能发现被人为损坏的备份并返回 FAILED }
+  - { id: BK-03, part: backup, level: hosted, statement: 备份进行期间实例持续可读写 }
+  - { id: BK-04, part: backup, level: full,   statement: 支持增量备份和时间点恢复，恢复到任意指定时间点的误差在声明的 RPO 以内 }
+  - { id: BK-05, part: backup, level: full,   statement: 从备份恢复后调用 ApplyTombstones，已删除的数据主体的数据不再可读 }
+
+  # ================= 可观测 =================
+  - { id: OB-01, part: observability, level: hosted, statement: Health 在实例健康、降级、不可用三种情况下返回对应状态 }
+  - { id: OB-02, part: observability, level: hosted, statement: 日志输出到标准输出，带实例标识 }
+  - { id: OB-03, part: observability, level: hosted, statement: 以 OpenTelemetry 或 Prometheus 格式暴露至少以下指标：是否存活、连接数、请求速率、错误率、存储用量 }
+  - { id: OB-04, part: observability, level: full,   statement: 暴露 P99 延迟、复制延迟、慢请求计数，并在清单中声明 SLO 对应的指标 }
+  - { id: OB-05, part: observability, level: hosted, statement: 所有遥测数据带租户、项目、环境、对象标识 }
+
+  # ================= 安全 =================
+  - { id: SE-01, part: security, level: hosted, statement: 镜像带签名和物料清单，签名验证不通过时无法启动 }
+  - { id: SE-02, part: security, level: hosted, statement: 运行期间的实际网络连接不超出清单 network 的声明 }
+  - { id: SE-03, part: security, level: hosted, statement: 凭证只通过 SecretMount 获得；日志、指标、Operation 的 outputs 中不出现密钥值 }
+  - { id: SE-04, part: security, level: hosted, statement: 不同租户的实例之间不能互相访问，数据卷用各自租户的密钥加密 }
+  - { id: SE-05, part: security, level: hosted, statement: 以非特权用户运行；确需特权的在清单中声明并说明理由 }
+  - { id: SE-06, part: security, level: hosted, statement: 每个会改变状态的调用都产生一条审计记录 }
+  - { id: SE-07, part: security, level: hosted, statement: 轮换凭证后旧凭证失效，实例继续可用 }
+
+  # ================= 运维动作 =================
+  - { id: AC-01, part: actions, level: hosted, statement: 清单中每个动作的类别都在 registry/action-classes.yaml 内 }
+  - { id: AC-02, part: actions, level: hosted, statement: 每个动作的实际副作用与其声明的类别一致（对比执行前后的描述版本、数据卷、副本数、网络策略） }
+  - { id: AC-03, part: actions, level: hosted, statement: 不走计划的动作（恢复类和调整类）不产生 auto_forbidden_effects 中的任何副作用；参数试图触发时返回 FORBIDDEN_EFFECT }
+  - { id: AC-04, part: actions, level: hosted, statement: recover.failover 在目标副本不健康或不存在时返回 PRECONDITION_FAILED }
+  - { id: AC-05, part: actions, level: hosted, statement: 每个动作都附带运维手册条目，说明适用情形和预期结果 }
+  - { id: AC-06, part: actions, level: hosted, statement: tune.parameter 只接受 tunables 清单内的参数和范围；清单外的参数返回 INVALID_ARGUMENT }
+  - { id: AC-07, part: actions, level: hosted, statement: 不走计划的类别使用平台规定的动作名和参数，除规定参数外不接受其他参数 }
+  - { id: AC-08, part: actions, level: hosted, statement: Health 对每个副本报告角色和复制延迟；无法报告延迟的提供者不得声明 recover.failover }
+  - { id: AC-09, part: actions, level: hosted, statement: backup 动作只把备份写到请求指定的平台对象存储位置 }
+
+  # ================= 性能 =================
+  - { id: PF-01, part: performance, level: hosted, statement: 在清单声明的最低资源下能启动并通过 IF-01 }
+  - { id: PF-02, part: performance, level: full,   statement: 在参考硬件上跑完该能力指定的基准测试并提交报告 }
+  - { id: PF-03, part: performance, level: full,   statement: 适配器自身的常驻开销不超过声明值 }
+
+  # ================= 数据 =================
+  - { id: DA-01, part: data, level: full, statement: DescribeSchema 返回的表结构与实例中的实际结构一致 }
+  - { id: DA-02, part: data, level: full, statement: SubscribeChanges 不丢事件；同一主键的事件按 position 有序；断开后能从已确认的位点续传 }
+  - { id: DA-03, part: data, level: full, statement: CreateBranch 在 with_data 为 false 时创建的分支不含任何业务数据 }
+  - { id: DA-04, part: data, level: full, statement: 分支到期调用 DeleteBranch 后数据不可恢复 }
+  - { id: DA-05, part: data, level: full, statement: 对分支调用 ApplyTombstones 后，已删除的数据主体的数据在分支中不再可读 }
+
+# 内核一侧的断言。两张注册表里的规则由内核执行，这些断言用于内核自身的测试。
+kernel_assertions:
+  - { id: KN-01, statement: 模型路由按 routing-matrix.yaml 的 evaluation 求值，examples/routing-cases.yaml 的全部用例结果一致 }
+  - { id: KN-02, statement: 矩阵为 deny 的去向，任何 Policy、Model、Agent 配置都无法使其放行 }
+  - { id: KN-03, statement: 外部 Harness 会话的累计出站量达到配额（无策略时为默认上限）后，后续内容返回被拒绝 }
+  - { id: KN-04, statement: external_harness 为 deny 的数据，只返回成败和条数，不返回内容及其任何变换形式 }
+  - { id: KN-05, statement: 动作的风险等级、审批方式、可回滚性只取自 action-classes.yaml，对象中自报的同名信息不被采用 }
+  - { id: KN-06, statement: 实际生效的审批方式取动作类别表与 Policy 中较严的一个；approval 为 policy 且无匹配规则时按 policy_default }
+  - { id: KN-07, statement: 无人值守期间只执行实际生效审批方式为 auto 的动作，其余挂起排队 }
+  - { id: KN-08, statement: 动作链累计分值由内核计算并写入计划；达到阈值后的动作不论类别都挂起等待人确认 }
+  - { id: KN-09, statement: 不走计划的动作超过 bounds 的频率上限后被拒绝并转人工 }
+  - { id: KN-10, statement: 调用不走计划的动作之前执行该类别的 kernel_prechecks，任一项不成立则不调用提供者 }
+  - { id: KN-11, statement: 不走计划的动作完成后执行 auto_post_checks 和该类别的 post_checks，任一项不成立则冻结对象并告警 }
+  - { id: KN-12, statement: 无人值守期间执行过的恢复类和调整类动作汇总后交人复核 }
+  - { id: KN-13, statement: 执行计划前重新核对 preconditions，任一项不成立则计划作废 }
+
+# 托管级提供者没有的平台能力。接入时向用户明示。
+hosted_level_exclusions:
+  - 平台统一的高可用
+  - 自动扩缩与在线升档
+  - 引擎版本自动升级
+  - 增量备份与时间点恢复
+  - 数据库分支
+  - 变更数据流与统一目录

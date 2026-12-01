@@ -1,0 +1,149 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: https://fuheng.dev/contract/v0/policy.schema.yaml
+title: Policy
+description: |
+  权限、配额、路由与网络规则。策略只能在平台规则之上收紧，不能放宽。
+  语义规则：
+    R2  model_routing 策略不得显式把路由矩阵中 cloud 为 deny 的分级路由到云端。
+        不带 data_class 条件的规则和 default 可以写 cloud，含义是矩阵允许时优先云端；
+        运行时按 routing-matrix.yaml 的 evaluation 求值，矩阵禁止的一律禁止。
+    R7  approval 策略不得把 action-classes.yaml 中 approval 为 human 的动作改成 auto
+
+type: object
+additionalProperties: false
+required: [apiVersion, kind, metadata, spec]
+properties:
+  apiVersion: { $ref: 'common.schema.yaml#/$defs/apiVersion' }
+  kind: { const: Policy }
+  metadata:
+    oneOf:
+      - { $ref: 'common.schema.yaml#/$defs/tenantMetadata' }
+      - { $ref: 'common.schema.yaml#/$defs/platformMetadata' }
+  spec:
+    type: object
+    required: [type]
+    properties:
+      type: { enum: [model_routing, approval, quota, network], x-enum-ref: policy_type }
+    oneOf:
+      - $ref: '#/$defs/modelRouting'
+      - $ref: '#/$defs/approval'
+      - $ref: '#/$defs/quota'
+      - $ref: '#/$defs/network'
+
+$defs:
+  dataClass:
+    enum: [public, internal, confidential, personal]
+    x-enum-ref: data_class
+
+  location:
+    enum: [cloud, local]
+    x-enum-ref: model_location
+
+  modelRouting:
+    type: object
+    additionalProperties: false
+    required: [type, default]
+    properties:
+      type: { const: model_routing }
+      rules:
+        type: array
+        items:
+          type: object
+          additionalProperties: false
+          required: [when, use]
+          properties:
+            when:
+              type: object
+              additionalProperties: false
+              minProperties: 1
+              properties:
+                data_class:
+                  type: array
+                  minItems: 1
+                  uniqueItems: true
+                  items: { $ref: '#/$defs/dataClass' }
+                task: { type: string }
+            use: { $ref: '#/$defs/location' }
+            prefer:
+              description: Model 对象的名称，按顺序降级
+              type: array
+              items: { $ref: 'common.schema.yaml#/$defs/name' }
+      default:
+        description: 都不匹配时的选择。矩阵是最终裁决，这里写 cloud 也不会让 confidential 和 personal 走云端。
+        type: object
+        additionalProperties: false
+        required: [use]
+        properties:
+          use: { $ref: '#/$defs/location' }
+          strategy:
+            enum: [cost_then_latency, latency_then_cost, fixed_order]
+            x-enum-ref: routing_strategy
+
+  approval:
+    type: object
+    additionalProperties: false
+    required: [type, rules]
+    properties:
+      type: { const: approval }
+      rules:
+        type: array
+        minItems: 1
+        items:
+          type: object
+          additionalProperties: false
+          required: [actionClass, require]
+          properties:
+            actionClass: { type: string, description: registry/action-classes.yaml 中的类别 }
+            env: { enum: [dev, preview, prod], x-enum-ref: env }
+            require: { enum: [auto, policy, human], x-enum-ref: approval_mode }
+
+  quota:
+    type: object
+    additionalProperties: false
+    required: [type, limits]
+    properties:
+      type: { const: quota }
+      limits:
+        type: object
+        additionalProperties: false
+        minProperties: 1
+        properties:
+          cpu: { $ref: 'common.schema.yaml#/$defs/cpu' }
+          memory: { $ref: 'common.schema.yaml#/$defs/memory' }
+          storage: { $ref: 'common.schema.yaml#/$defs/size' }
+          tokensPerDay: { type: integer, minimum: 0 }
+          budgetPerMonth: { type: number, minimum: 0 }
+          externalHarnessEgressBytesPerSession: { type: integer, minimum: 0 }
+
+  network:
+    description: 默认全拒绝。这里只能声明要放行的访问；跨租户互通需双方各自声明。
+    type: object
+    additionalProperties: false
+    required: [type, allow]
+    properties:
+      type: { const: network }
+      allow:
+        type: array
+        minItems: 1
+        items:
+          type: object
+          additionalProperties: false
+          required: [from, to]
+          properties:
+            from: { $ref: '#/$defs/peer' }
+            to: { $ref: '#/$defs/peer' }
+            ports:
+              type: array
+              items: { type: integer, minimum: 1, maximum: 65535 }
+
+  peer:
+    type: object
+    additionalProperties: false
+    required: [tenant]
+    properties:
+      tenant: { $ref: 'common.schema.yaml#/$defs/name' }
+      project: { $ref: 'common.schema.yaml#/$defs/name' }
+      object: { $ref: 'common.schema.yaml#/$defs/objectRef' }

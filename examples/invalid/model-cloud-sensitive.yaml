@@ -1,0 +1,14 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+# expect: R6  云端模型不得接收个人敏感数据
+apiVersion: fuheng.dev/v0
+kind: Model
+metadata: { name: bad-model, tenant: acme }
+spec:
+  location: cloud
+  purpose: chat
+  providers:
+    - { provider: provider-a, model: chat-large, version: "2026-09", regions: [cn] }
+  allowedDataClasses: [public, personal]
+  residency: [cn]

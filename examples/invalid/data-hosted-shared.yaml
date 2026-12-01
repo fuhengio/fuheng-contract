@@ -1,0 +1,13 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+# expect: R5  指定引擎版本的对象必须用独立实例
+apiVersion: fuheng.dev/v0
+kind: Data
+metadata: { name: legacy, tenant: acme, project: order-system, env: prod }
+spec:
+  model: relational
+  protocol: mysql
+  data_class: internal
+  engine: { name: mysql, version: "5.7" }
+  instance: shared

@@ -1,0 +1,127 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+# expect: schema  包内的提供者清单同样不得自报风险
+apiVersion: fuheng.dev/v0
+kind: Package
+metadata:
+  name: pg-standard
+  publisher: fuheng
+  version: 0.1.0
+spec:
+  type: capability
+  title: PostgreSQL 完整级
+  summary: 关系数据库，含高可用、时间点恢复和分支
+  category: 数据库
+  compatibility:
+    contract:
+    - v0
+    kernel: '>=0.1'
+    arch:
+    - amd64
+    - arm64
+    sizeProfiles:
+    - micro
+    - small
+    - standard
+    - cluster
+    deploymentForms:
+    - cloud_hosted
+    - private_online
+    - private_offline
+  licensing:
+    type: commercial
+    license: Proprietary
+    thirdParty:
+    - name: PostgreSQL
+      license: PostgreSQL
+      reviewRequired: false
+    pricing:
+      model: subscription
+      trialDays: 30
+    entitlementRequired: true
+  trust:
+    tier: certified
+    signature:
+      keyId: publisher-key-1
+      value: MEUCIQDexamplesignaturevalue0000
+    sbom: sbom://pg-standard/0.1.0
+    scanReport: scan://pg-standard/0.1.0
+  artifacts:
+  - name: engine
+    image: registry.local/postgres@sha256:d80dc0a202c84e8fa4dcb3023143dff30cb5d99dae8c4731d84dab05aab52efb
+  - name: adapter
+    image: registry.local/pg-adapter@sha256:8d5486d937bf234e1ce6d4c1d9cd6dc5a420640e940a0d16659e9991eb59d48e
+  capability:
+    provider:
+      implements:
+        capability: data.relational
+        contractVersion: v0
+        protocols:
+        - postgres
+      form: service
+      conformance:
+        level: full
+        status: passed
+        report: report://pg-standard/0.1.0
+        certified: true
+      engine:
+        name: postgresql
+        versions:
+        - '17'
+      image: registry.local/postgres:17
+      adapter: registry.local/pg-adapter:0.1
+      arch:
+      - amd64
+      - arm64
+      sizeProfiles:
+      - micro
+      - small
+      - standard
+      - cluster
+      resources:
+        cpu: 250m
+        memory: 256Mi
+      network:
+        listens:
+        - 5432
+        connects:
+        - data.object
+      actions:
+      - name: restart
+        class: recover.restart
+        risk: low
+        auto: true
+      - name: failover
+        class: recover.failover
+      - name: scale_replica
+        class: scale.replica
+      - name: restore_pitr
+        class: data.restore
+        paramsSchema:
+          type: object
+          required:
+          - backup_id
+          properties:
+            backup_id:
+              type: string
+            point_in_time:
+              type: string
+      - name: tune
+        class: tune.parameter
+      tunables:
+      - name: shared_buffers_mb
+        min: 64
+        max: 65536
+        requiresRestart: true
+      - name: work_mem_mb
+        min: 1
+        max: 1024
+      benchmark:
+        suite: tpcc
+        hardwareRef: std-16c64g
+      runbook: ./runbook.md
+  lifecycle:
+    upgradesFrom: []
+  support:
+    contact: support@platform.internal

@@ -1,0 +1,37 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+# expect: P3  含不可完全回滚的步骤时计划必须人确认
+apiVersion: fuheng.dev/v0
+kind: Plan
+id: plan-7f3a9c21
+hash: "sha256:eb7d50144814fd99afc0433feada11fd6b94edd87e40c48679e3f030cacb22fd"
+scope: { tenant: tenant-jeepay, project: jeepay, env: prod }
+createdAt: "2026-12-01T10:00:00Z"
+expiresAt: "2026-12-01T22:00:00Z"
+createdBy: { type: agent, id: dev-agent, onBehalfOf: u-3f2a, harness: native }
+preconditions:
+  - { type: object_version, object: { kind: App, name: payment }, expected: "12" }
+  - { type: resource_available, expected: "cpu=1,memory=1Gi" }
+changes:
+  - { object: { kind: App, name: payment }, op: update, fromVersion: 12, toVersion: 13, summary: 支付网关升级到新版本，接口不变 }
+steps:
+  - { id: s1, actionClass: data.restore, object: { kind: App, name: payment }, idempotencyKey: plan-7f3a9c21-s1, status: pending }
+impact:
+  objects: [ { kind: App, name: payment }, { kind: Route, name: pay } ]
+  downtime: 无，灰度切换
+  dataEgress: false
+cost:
+  priced: false
+  usageDelta:
+    - { item: cpu_core_seconds, quantity: 0 }
+  basis: 资源配置未变
+risk: { level: high, cumulativeScore: 10, escalated: true }
+rollback: { method: reverse_plan, note: 切回上一个版本 }
+approval:
+  mode: auto
+  approvedBy: { type: human, id: u-3f2a }
+  approvedAt: "2026-12-01T10:05:00Z"
+  approvedHash: "sha256:eb7d50144814fd99afc0433feada11fd6b94edd87e40c48679e3f030cacb22fd"
+  channel: console
+status: approved

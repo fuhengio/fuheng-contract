@@ -1,0 +1,16 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+apiVersion: fuheng.dev/v0
+kind: Policy
+metadata: { name: model-routing, tenant: acme }
+spec:
+  type: model_routing
+  rules:
+    - when: { data_class: [confidential, personal] }
+      use: local
+      prefer: [local-chat]
+    - when: { task: code_generation }
+      use: cloud
+      prefer: [default-chat]
+  default: { use: cloud, strategy: cost_then_latency }

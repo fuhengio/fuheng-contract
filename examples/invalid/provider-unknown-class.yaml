@@ -1,0 +1,14 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+# expect: R4  动作类别不在注册表内
+apiVersion: fuheng.dev/v0
+kind: Provider
+metadata: { name: bad-class, scope: platform }
+spec:
+  implements: { capability: data.relational, contractVersion: v0 }
+  form: service
+  conformance: { level: full, status: pending }
+  network: { listens: [5432] }
+  actions:
+    - { name: rebuild, class: recover.rebuild_from_backup }

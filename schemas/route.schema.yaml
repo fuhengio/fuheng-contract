@@ -1,0 +1,87 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: https://fuheng.dev/contract/v0/route.schema.yaml
+title: Route
+description: 对外访问方式。HTTP 域名，或直接开放的 TCP/UDP 端口。
+
+type: object
+additionalProperties: false
+required: [apiVersion, kind, metadata, spec]
+properties:
+  apiVersion: { $ref: 'common.schema.yaml#/$defs/apiVersion' }
+  kind: { const: Route }
+  metadata: { $ref: 'common.schema.yaml#/$defs/projectMetadata' }
+  spec:
+    type: object
+    additionalProperties: false
+    required: [type, target]
+    properties:
+      type: { enum: [http, tcp, udp], x-enum-ref: route_type }
+
+      target:
+        type: object
+        additionalProperties: false
+        required: [app, port]
+        properties:
+          app: { $ref: 'common.schema.yaml#/$defs/name' }
+          port: { $ref: 'common.schema.yaml#/$defs/name', description: App 中声明的端口名 }
+
+      http:
+        type: object
+        additionalProperties: false
+        properties:
+          host:
+            type: string
+            description: 自有域名。省略时使用平台分配的子域名。
+          paths:
+            type: array
+            items: { type: string, pattern: '^/' }
+          tls:
+            type: object
+            additionalProperties: false
+            required: [mode]
+            properties:
+              mode:
+                description: auto 自动申请和续期；custom 使用自带证书；none 不加密（仅限内部）
+                enum: [auto, custom, none]
+                x-enum-ref: tls_mode
+              certificate: { $ref: 'common.schema.yaml#/$defs/secretRef' }
+            if: { properties: { mode: { const: custom } } }
+            then: { required: [certificate] }
+          auth:
+            type: object
+            additionalProperties: false
+            properties:
+              required: { type: boolean, default: false }
+              provider: { type: string, description: 单点登录提供方 }
+          rateLimit:
+            type: object
+            additionalProperties: false
+            properties:
+              requestsPerSecond: { type: integer, minimum: 1 }
+
+      port:
+        description: 对外开放的四层端口。type 为 tcp 或 udp 时必填。
+        type: integer
+        minimum: 1
+        maximum: 65535
+
+      canary:
+        description: 按比例灰度。需要七层能力，只对 http 有效。
+        type: object
+        additionalProperties: false
+        required: [app, weight]
+        properties:
+          app: { $ref: 'common.schema.yaml#/$defs/name' }
+          weight: { type: integer, minimum: 0, maximum: 100 }
+
+allOf:
+  - if:
+      properties: { spec: { properties: { type: { enum: [tcp, udp] } } } }
+    then:
+      properties:
+        spec:
+          required: [port]
+          not: { anyOf: [ { required: [http] }, { required: [canary] } ] }

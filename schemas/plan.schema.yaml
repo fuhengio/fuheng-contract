@@ -1,0 +1,184 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: https://fuheng.dev/contract/v0/plan.schema.yaml
+title: Plan
+description: |
+  变更计划。存放在版本历史库中（不是 K8s 的状态存储），审计记录引用它的 id 和 hash。
+  语义规则：
+    P1  status 为 approved 及之后的状态时，approval.approvedHash 必须等于 hash
+    P2  cost.priced 为 false 时不得出现 monthlyDelta
+    P3  任一步骤的动作类别在 action-classes.yaml 中不是 reversible 时，approval.mode 必须为 human
+        （步骤的可回滚性、风险等级、审批要求都从动作类别表带出，计划里不得自报）
+    P4  steps[].actionClass 必须在 registry/action-classes.yaml 内，且其 plan_required 为 true
+    P5  risk.level 不得低于各步骤动作类别中最高的 risk_level
+    P6  approval.mode 不得弱于任一步骤动作类别的 approval；mode 为 human 且已批准时，approvedBy 必须是人
+    P8  risk.cumulativeScore 由内核计算，不得低于本计划各步骤权重之和；达到阈值时 escalated 必须为 true 且必须人确认
+
+type: object
+additionalProperties: false
+required: [apiVersion, kind, id, hash, scope, createdAt, expiresAt, createdBy, preconditions, changes, steps, impact, cost, risk, rollback, approval, status]
+properties:
+  apiVersion: { $ref: 'common.schema.yaml#/$defs/apiVersion' }
+  kind: { const: Plan }
+
+  id: { type: string, pattern: '^plan-[0-9a-z]{8,}$' }
+
+  hash:
+    description: 计划内容（除 approval 和 status、步骤状态以外）的哈希。审批绑定这个值。
+    $ref: 'common.schema.yaml#/$defs/sha256'
+
+  scope:
+    type: object
+    additionalProperties: false
+    properties:
+      tenant: { $ref: 'common.schema.yaml#/$defs/name' }
+      project: { $ref: 'common.schema.yaml#/$defs/name' }
+      env: { enum: [dev, preview, prod], x-enum-ref: env }
+      scope: { const: platform }
+    oneOf:
+      - required: [tenant]
+      - required: [scope]
+
+  createdAt: { $ref: 'common.schema.yaml#/$defs/timestamp' }
+  expiresAt:
+    description: 有效期。过期后作废，需重新生成并重新审批。
+    $ref: 'common.schema.yaml#/$defs/timestamp'
+
+  createdBy: { $ref: '#/$defs/actor' }
+
+  preconditions:
+    description: 执行前重新核对的前提。任一项不成立则计划作废。
+    type: array
+    minItems: 1
+    items:
+      type: object
+      additionalProperties: false
+      required: [type, expected]
+      properties:
+        type: { enum: [object_version, resource_available, price_book_version, provider_version] }
+        object: { $ref: 'common.schema.yaml#/$defs/objectRef' }
+        expected: { type: string }
+
+  changes:
+    type: array
+    minItems: 1
+    items:
+      type: object
+      additionalProperties: false
+      required: [object, op, summary]
+      properties:
+        object: { $ref: 'common.schema.yaml#/$defs/objectRef' }
+        op: { enum: [create, update, delete], x-enum-ref: change_op }
+        fromVersion: { type: integer, minimum: 0 }
+        toVersion: { type: integer, minimum: 1 }
+        summary: { type: string, description: 业务语言的变更说明 }
+
+  steps:
+    type: array
+    minItems: 1
+    items:
+      type: object
+      additionalProperties: false
+      required: [id, actionClass, object, idempotencyKey, status]
+      properties:
+        id: { type: string, pattern: '^s[0-9]+$' }
+        actionClass: { type: string }
+        provider: { $ref: 'common.schema.yaml#/$defs/name' }
+        action: { type: string }
+        object: { $ref: 'common.schema.yaml#/$defs/objectRef' }
+        idempotencyKey: { type: string, minLength: 8 }
+        after:
+          type: array
+          items: { type: string, pattern: '^s[0-9]+$' }
+        status:
+          enum: [pending, running, succeeded, failed, skipped, rolled_back]
+          x-enum-ref: step_status
+        operationId: { type: string, description: 提供者返回的操作编号，用于续跑 }
+
+  impact:
+    type: object
+    additionalProperties: false
+    required: [objects, downtime]
+    properties:
+      objects:
+        type: array
+        items: { $ref: 'common.schema.yaml#/$defs/objectRef' }
+      downtime: { type: string, description: 预计中断，如 "无"、"约 30 秒" }
+      dataEgress: { type: boolean, description: 是否有数据发往平台之外 }
+      notes: { type: string }
+
+  cost:
+    type: object
+    additionalProperties: false
+    required: [priced, usageDelta]
+    properties:
+      priced:
+        description: 是否有价目表可用。为 false 时只给用量，不给金额。
+        type: boolean
+      currency: { type: string }
+      monthlyDelta: { type: number }
+      priceBookVersion: { type: string }
+      usageDelta:
+        type: array
+        items:
+          type: object
+          additionalProperties: false
+          required: [item, quantity]
+          properties:
+            item:
+              enum: [cpu_core_seconds, memory_gb_hours, gpu_card_seconds, storage_local_gb_hours, storage_object_hot_gb_hours, storage_object_cold_gb_hours, storage_backup_gb_hours, network_egress_gb, ingress_requests, model_input_tokens, model_output_tokens, agent_runs, agent_tool_calls, sandbox_seconds, build_seconds, artifact_storage_gb_hours, external_harness_egress_bytes]
+              x-enum-ref: metering_item
+            quantity: { type: number }
+            per: { enum: [month, once], default: month }
+      basis: { type: string, description: 估算依据 }
+
+  risk:
+    type: object
+    additionalProperties: false
+    required: [level, cumulativeScore, escalated]
+    properties:
+      level: { enum: [low, mid, high], x-enum-ref: risk_level }
+      cumulativeScore: { type: integer, minimum: 0, description: 按动作链累计规则算出的分值 }
+      escalated: { type: boolean, description: 是否因累计而升级为需确认 }
+
+  rollback:
+    type: object
+    additionalProperties: false
+    required: [method]
+    properties:
+      method: { enum: [snapshot, reverse_plan, none], x-enum-ref: rollback_method }
+      snapshotRef: { type: string }
+      note: { type: string }
+
+  approval:
+    type: object
+    additionalProperties: false
+    required: [mode]
+    properties:
+      mode: { enum: [auto, policy, human], x-enum-ref: approval_mode }
+      approvedBy: { $ref: '#/$defs/actor' }
+      approvedAt: { $ref: 'common.schema.yaml#/$defs/timestamp' }
+      approvedHash: { $ref: 'common.schema.yaml#/$defs/sha256' }
+      channel: { enum: [console, im], description: 审批走平台自己的通道 }
+
+  status:
+    enum: [draft, pending_approval, approved, expired, superseded, executing, succeeded, failed, rolling_back, rolled_back, frozen]
+    x-enum-ref: plan_status
+
+  rollbackOf:
+    description: 如果本计划是某个计划的回滚，这里是原计划的 id。回滚计划本身不再自动回滚。
+    type: string
+    pattern: '^plan-[0-9a-z]{8,}$'
+
+$defs:
+  actor:
+    type: object
+    additionalProperties: false
+    required: [type, id]
+    properties:
+      type: { enum: [human, agent, system], x-enum-ref: actor_type }
+      id: { type: string }
+      onBehalfOf: { type: string, description: Agent 所代表的用户 }
+      harness: { enum: [native, external], x-enum-ref: harness_origin }

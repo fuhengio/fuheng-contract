@@ -1,0 +1,161 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+# expect: schema  应用包不得自带提供者清单
+apiVersion: fuheng.dev/v0
+kind: Package
+metadata:
+  name: helpdesk
+  publisher: acme-soft
+  version: 1.2.0
+spec:
+  type: app
+  title: 客服工单系统
+  summary: 带知识库问答的客服工单
+  category: 办公协同
+  compatibility:
+    contract:
+    - v0
+    kernel: '>=0.1'
+    arch:
+    - amd64
+    sizeProfiles:
+    - small
+    - standard
+    - cluster
+    deploymentForms:
+    - cloud_hosted
+    - private_online
+    - private_offline
+  licensing:
+    type: commercial
+    license: Proprietary
+    thirdParty: []
+    pricing:
+      model: usage
+      meteredItems:
+      - agent_runs
+      - model_input_tokens
+      - model_output_tokens
+    entitlementRequired: true
+  trust:
+    tier: verified
+    signature:
+      keyId: publisher-key-1
+      value: MEUCIQDexamplesignaturevalue0000
+    sbom: sbom://helpdesk/1.2.0
+  artifacts:
+  - name: server
+    image: registry.local/acme-soft/helpdesk@sha256:9f4d10730006eef4bf802559e1f26a254ad4eb11b8d0eff66ace8ffb4d1c12bb
+  - name: web
+    image: registry.local/acme-soft/helpdesk-web@sha256:588a0c6e2391f2dbc7dc9cf007b4fea50f4280b73818b6b6ed8451d190e7bf4b
+  app:
+    scope: tenant
+    requires:
+    - capability: data.relational
+      protocol: postgres
+    - capability: data.object
+    - capability: data.vector
+    - capability: model.chat
+    objects:
+    - kind: App
+      name: helpdesk-server
+    - kind: App
+      name: helpdesk-web
+    - kind: Data
+      name: helpdesk-db
+    - kind: Data
+      name: helpdesk-files
+    - kind: Route
+      name: helpdesk
+    - kind: Agent
+      name: helpdesk-assistant
+    dataClasses:
+    - internal
+    - personal
+    routes:
+    - type: http
+    egress: []
+    resources:
+      cpu: '1'
+      memory: 2Gi
+    parameters:
+      type: object
+      properties:
+        adminEmail:
+          type: string
+    templates: templates/
+  lifecycle:
+    upgradesFrom:
+    - 1.1.0
+    - 1.0.0
+  support:
+    contact: support@acme-soft.example
+    url: https://acme-soft.example/helpdesk
+  capability:
+    provider:
+      implements:
+        capability: data.relational
+        contractVersion: v0
+        protocols:
+        - postgres
+      form: service
+      conformance:
+        level: full
+        status: passed
+        report: report://pg-standard/0.1.0
+        certified: true
+      engine:
+        name: postgresql
+        versions:
+        - '17'
+      image: registry.local/postgres:17
+      adapter: registry.local/pg-adapter:0.1
+      arch:
+      - amd64
+      - arm64
+      sizeProfiles:
+      - micro
+      - small
+      - standard
+      - cluster
+      resources:
+        cpu: 250m
+        memory: 256Mi
+      network:
+        listens:
+        - 5432
+        connects:
+        - data.object
+      actions:
+      - name: restart
+        class: recover.restart
+      - name: failover
+        class: recover.failover
+      - name: scale_replica
+        class: scale.replica
+      - name: restore_pitr
+        class: data.restore
+        paramsSchema:
+          type: object
+          required:
+          - backup_id
+          properties:
+            backup_id:
+              type: string
+            point_in_time:
+              type: string
+      - name: tune
+        class: tune.parameter
+      tunables:
+      - name: shared_buffers_mb
+        min: 64
+        max: 65536
+        requiresRestart: true
+      - name: work_mem_mb
+        min: 1
+        max: 1024
+      benchmark:
+        suite: tpcc
+        hardwareRef: std-16c64g
+      runbook: ./runbook.md

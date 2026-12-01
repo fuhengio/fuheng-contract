@@ -1,0 +1,18 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+# 多应用租户 · 公共基础项目里的网关：多模块源码构建，Java 8
+apiVersion: fuheng.dev/v0
+kind: App
+metadata: { name: gateway, tenant: tenant-multi, project: base, env: prod, aliases: [legacy-gateway] }
+spec:
+  source: { type: repo, repo: "git://repo.example/acme/admin-sys.git", ref: main, path: gateway, stack: java-spring-cloud }
+  ports:
+    - { name: http, port: 9999 }
+  health: { path: /actuator/health, startupTimeout: 180s }
+  replicas: { min: 1, max: 2 }
+  resources: { cpu: "1", memory: 1Gi }
+  dependsOn:
+    - { kind: Data, name: shared-nacos }
+    - { kind: Data, name: shared-redis }
+  logs: { files: ["/app/logs/*.log"], level: info }

@@ -1,0 +1,95 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+# 参考能力包：随开源版提供，开源、免费、不需要授权
+apiVersion: fuheng.dev/v0
+kind: Package
+metadata:
+  name: pg-hosted
+  publisher: fuheng
+  version: 0.1.0
+spec:
+  type: capability
+  title: PostgreSQL 托管级（参考能力包）
+  category: 数据库
+  compatibility:
+    contract:
+    - v0
+    kernel: '>=0.1'
+    arch:
+    - amd64
+    - arm64
+    sizeProfiles:
+    - micro
+    - small
+    - standard
+    - cluster
+    deploymentForms:
+    - cloud_hosted
+    - private_online
+    - private_offline
+  licensing:
+    type: open_source
+    license: Apache-2.0
+    thirdParty:
+    - name: PostgreSQL
+      license: PostgreSQL
+      reviewRequired: false
+    pricing:
+      model: free
+    entitlementRequired: false
+  trust:
+    tier: community
+    signature:
+      keyId: publisher-key-1
+      value: MEUCIQDexamplesignaturevalue0000
+    sbom: sbom://pg-hosted/0.1.0
+  artifacts:
+  - name: adapter
+    image: registry.local/pg-hosted-adapter@sha256:3cd50fcf2b87c3169991182bbecc8f6e458a3056763a11efba2829da8f04553c
+  capability:
+    provider:
+      implements:
+        capability: data.relational
+        contractVersion: v0
+        protocols:
+        - postgres
+      form: service
+      conformance:
+        level: hosted
+        status: pending
+      engine:
+        name: postgresql
+        versions:
+        - '17'
+      image: registry.local/postgres
+      adapter: registry.local/pg-hosted-adapter:0.1
+      arch:
+      - amd64
+      - arm64
+      sizeProfiles:
+      - micro
+      - small
+      - standard
+      - cluster
+      resources:
+        cpu: 250m
+        memory: 256Mi
+      network:
+        listens:
+        - 5432
+        connects:
+        - data.object
+      actions:
+      - name: restart
+        class: recover.restart
+      - name: restore_full
+        class: data.restore
+        paramsSchema:
+          type: object
+          required:
+          - backup_id
+          properties:
+            backup_id:
+              type: string
+      runbook: ./runbook.md

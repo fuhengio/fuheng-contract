@@ -1,0 +1,82 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: https://fuheng.dev/contract/v0/agent.schema.yaml
+title: Agent
+description: |
+  一个 AI 智能体的声明：用哪个模型、有哪些工具、能访问哪些数据、哪些动作要人确认。
+  语义规则：
+    R8  operations 类型的 Agent 只能出现在平台作用域
+
+type: object
+additionalProperties: false
+required: [apiVersion, kind, metadata, spec]
+properties:
+  apiVersion: { $ref: 'common.schema.yaml#/$defs/apiVersion' }
+  kind: { const: Agent }
+  metadata:
+    oneOf:
+      - { $ref: 'common.schema.yaml#/$defs/tenantMetadata' }
+      - { $ref: 'common.schema.yaml#/$defs/platformMetadata' }
+  spec:
+    type: object
+    additionalProperties: false
+    required: [type, model]
+    properties:
+      type: { enum: [business, developer, operations], x-enum-ref: agent_type }
+
+      model:
+        description: Model 对象的名称。实际走哪个模型仍由路由策略和数据分级决定。
+        $ref: 'common.schema.yaml#/$defs/name'
+
+      tools:
+        description: 可用的意图工具。组件动作不直接暴露，由内核编排。
+        type: array
+        uniqueItems: true
+        items: { enum: [plan, apply, status, diagnose, catalog, query], x-enum-ref: intent_tool }
+
+      dataAccess:
+        type: array
+        items:
+          type: object
+          additionalProperties: false
+          required: [data, mode]
+          properties:
+            data: { $ref: 'common.schema.yaml#/$defs/name' }
+            mode:
+              description: read 只读账号；write_via_branch 写操作先在数据库分支上执行，校验后合并
+              enum: [read, write_via_branch]
+              x-enum-ref: data_access_mode
+
+      sandbox:
+        description: 代码执行的沙箱。none 表示该 Agent 不能执行代码。
+        enum: [microvm, hardened_container, none]
+        x-enum-ref: sandbox_kind
+        default: none
+
+      approvals:
+        description: 在平台规则之上额外要求人确认的动作类别。只能加，不能减。
+        type: object
+        additionalProperties: false
+        properties:
+          requireHumanFor:
+            type: array
+            items: { type: string }
+
+      budget:
+        type: object
+        additionalProperties: false
+        properties:
+          tokensPerDay: { type: integer, minimum: 0 }
+          maxToolCallsPerRun: { type: integer, minimum: 1 }
+          maxRunDuration: { $ref: 'common.schema.yaml#/$defs/duration' }
+
+      unattended:
+        description: 是否允许无人值守运行。无人值守期间需人确认的动作挂起排队。
+        type: boolean
+        default: false
+
+      instructions:
+        description: 给 Agent 的业务说明
+        type: string

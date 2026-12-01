@@ -1,0 +1,14 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+# expect: R12  走计划的动作必须声明参数格式
+apiVersion: fuheng.dev/v0
+kind: Provider
+metadata: { name: no-params, scope: platform }
+spec:
+  implements: { capability: data.relational, contractVersion: v0, protocols: [mysql] }
+  form: service
+  conformance: { level: hosted, status: pending }
+  network: { listens: [3306] }
+  actions:
+    - { name: restore_full, class: data.restore }

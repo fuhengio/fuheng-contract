@@ -1,0 +1,235 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: https://fuheng.dev/contract/v0/package.schema.yaml
+title: Package
+description: |
+  应用市场里的一个包。能力和应用都以包的形式分发和装载。规则见 registry/marketplace.yaml。
+  语义规则：
+    M1  能力包内嵌的提供者清单必须通过 Provider 的全部语义规则
+    M2  应用包 requires 里的能力必须在能力目录内，级别必须是该能力允许的级别
+    M3  商业包必须要求授权；定价方式不是 free 的包必须要求授权
+    M4  已验证和已认证等级的能力包，合规状态必须是 passed；已认证的包必须有技术支持信息
+    M5  按用量计费的包必须列出计费所依据的计量项
+    M6  第三方组件的许可证是强著佐权类（AGPL、SSPL 等）时必须标记为需要审查
+    M7  registry/marketplace.yaml 的 reference_set 里的参考能力包必须开源、免费、不需要授权
+
+type: object
+additionalProperties: false
+required: [apiVersion, kind, metadata, spec]
+properties:
+  apiVersion: { $ref: 'common.schema.yaml#/$defs/apiVersion' }
+  kind: { const: Package }
+  metadata:
+    type: object
+    additionalProperties: false
+    required: [name, publisher, version]
+    properties:
+      name: { $ref: 'common.schema.yaml#/$defs/name' }
+      publisher: { $ref: 'common.schema.yaml#/$defs/name' }
+      version:
+        description: 语义化版本
+        type: string
+        pattern: '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'
+  spec:
+    type: object
+    additionalProperties: false
+    required: [type, title, compatibility, licensing, trust, artifacts]
+    properties:
+      type: { enum: [capability, app], x-enum-ref: package_kind }
+      title: { type: string }
+      summary: { type: string }
+      category: { type: string }
+
+      compatibility:
+        type: object
+        additionalProperties: false
+        required: [contract, arch, sizeProfiles, deploymentForms]
+        properties:
+          contract:
+            description: 兼容的契约版本
+            type: array
+            minItems: 1
+            items: { type: string, pattern: '^v[0-9]+(\.[0-9]+)?$' }
+          kernel: { type: string, description: 兼容的内核版本范围，如 ">=0.1" }
+          arch:
+            type: array
+            minItems: 1
+            uniqueItems: true
+            items: { enum: [amd64, arm64], x-enum-ref: arch }
+          sizeProfiles:
+            type: array
+            minItems: 1
+            uniqueItems: true
+            items: { enum: [micro, small, standard, cluster], x-enum-ref: size_profile }
+          deploymentForms:
+            type: array
+            minItems: 1
+            uniqueItems: true
+            items: { enum: [cloud_hosted, private_online, private_offline], x-enum-ref: deployment_form }
+
+      licensing:
+        type: object
+        additionalProperties: false
+        required: [type, license, thirdParty, pricing, entitlementRequired]
+        properties:
+          type: { enum: [open_source, commercial], x-enum-ref: license_type }
+          license: { type: string, description: 包自身的许可证。开源包填 SPDX 标识，商业包填 Proprietary }
+          thirdParty:
+            description: 包内所含第三方组件（如数据库引擎）的许可证
+            type: array
+            items:
+              type: object
+              additionalProperties: false
+              required: [name, license, reviewRequired]
+              properties:
+                name: { type: string }
+                license: { type: string, description: SPDX 标识 }
+                reviewRequired: { type: boolean }
+          pricing:
+            type: object
+            additionalProperties: false
+            required: [model]
+            properties:
+              model: { enum: [free, subscription, usage, one_time], x-enum-ref: pricing_model }
+              trialDays: { type: integer, minimum: 0 }
+              meteredItems:
+                type: array
+                uniqueItems: true
+                items:
+                  enum: [cpu_core_seconds, memory_gb_hours, gpu_card_seconds, storage_local_gb_hours, storage_object_hot_gb_hours, storage_object_cold_gb_hours, storage_backup_gb_hours, network_egress_gb, ingress_requests, model_input_tokens, model_output_tokens, agent_runs, agent_tool_calls, sandbox_seconds, build_seconds, artifact_storage_gb_hours, external_harness_egress_bytes]
+                  x-enum-ref: metering_item
+          entitlementRequired: { type: boolean }
+
+      trust:
+        type: object
+        additionalProperties: false
+        required: [tier, signature, sbom]
+        properties:
+          tier: { enum: [community, verified, certified], x-enum-ref: trust_tier }
+          signature:
+            type: object
+            additionalProperties: false
+            required: [keyId, value]
+            properties:
+              keyId: { type: string }
+              value: { type: string, minLength: 16 }
+          sbom: { type: string, description: 物料清单的地址 }
+          scanReport: { type: string }
+
+      artifacts:
+        description: 包内的全部镜像。必须按摘要锁定，不接受只有标签的引用。
+        type: array
+        minItems: 1
+        items:
+          type: object
+          additionalProperties: false
+          required: [name, image]
+          properties:
+            name: { type: string }
+            image: { type: string, pattern: '@sha256:[0-9a-f]{64}$' }
+
+      capability:
+        description: 能力包的内容。type 为 capability 时必填。
+        type: object
+        additionalProperties: false
+        required: [provider]
+        properties:
+          provider:
+            description: 提供者清单的 spec 部分，与 schemas/provider.schema.yaml 一致
+            $ref: 'provider.schema.yaml#/properties/spec'
+
+      app:
+        description: 应用包的内容。type 为 app 时必填。
+        type: object
+        additionalProperties: false
+        required: [scope, requires, objects, dataClasses, templates]
+        properties:
+          scope:
+            description: 应用包只能在租户内创建对象
+            const: tenant
+          requires:
+            description: 需要的能力。安装时已具备的直接使用，没有的从市场装载。
+            type: array
+            items:
+              type: object
+              additionalProperties: false
+              required: [capability]
+              properties:
+                capability: { type: string, pattern: '^[a-z]+\.[a-z0-9_]+$' }
+                level: { enum: [hosted, full], x-enum-ref: conformance_level }
+                protocol:
+                  enum: [postgres, mysql, mongodb, redis, amqp, rocketmq, qdrant, clickhouse, elasticsearch, s3, zookeeper, nacos]
+                  x-enum-ref: data_protocol
+                engineVersion: { type: string }
+          objects:
+            description: 安装后将创建的对象
+            type: array
+            minItems: 1
+            items:
+              type: object
+              additionalProperties: false
+              required: [kind, name]
+              properties:
+                kind: { enum: [App, Data, Job, Route, Policy, Agent, Secret, Model] }
+                name: { $ref: 'common.schema.yaml#/$defs/name' }
+          dataClasses:
+            description: 该应用将存放的数据的分级
+            type: array
+            minItems: 1
+            uniqueItems: true
+            items: { enum: [public, internal, confidential, personal], x-enum-ref: data_class }
+          routes:
+            type: array
+            items:
+              type: object
+              additionalProperties: false
+              required: [type]
+              properties:
+                type: { enum: [http, tcp, udp], x-enum-ref: route_type }
+                port: { type: integer, minimum: 1, maximum: 65535 }
+          egress:
+            description: 需要访问的外部主机
+            type: array
+            items:
+              type: object
+              additionalProperties: false
+              required: [host]
+              properties:
+                host: { type: string }
+          resources:
+            description: 最低资源需求
+            $ref: 'common.schema.yaml#/$defs/resources'
+          parameters:
+            description: 安装参数的 JSON Schema
+            type: object
+          templates: { type: string, description: 包内对象模板的路径 }
+
+      lifecycle:
+        type: object
+        additionalProperties: false
+        properties:
+          upgradesFrom:
+            description: 可以从哪些版本直接升级
+            type: array
+            items: { type: string }
+          deprecated: { type: boolean, default: false }
+          endOfLife: { $ref: 'common.schema.yaml#/$defs/timestamp' }
+
+      support:
+        type: object
+        additionalProperties: false
+        properties:
+          contact: { type: string }
+          url: { type: string }
+
+    allOf:
+      - if: { properties: { type: { const: capability } } }
+        then:
+          required: [capability]
+          not: { required: [app] }
+      - if: { properties: { type: { const: app } } }
+        then:
+          required: [app]
+          not: { required: [capability] }

@@ -1,0 +1,133 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: https://fuheng.dev/contract/v0/records.schema.yaml
+title: 计量事件与审计记录
+description: |
+  两种只追加的记录。都在产生的地方先写本地缓冲再上送；
+  总线不可用时缓冲，恢复后按 seq 顺序补记。
+
+oneOf:
+  - $ref: '#/$defs/meteringEvent'
+  - $ref: '#/$defs/auditRecord'
+
+$defs:
+  scope:
+    type: object
+    additionalProperties: false
+    properties:
+      tenant: { $ref: 'common.schema.yaml#/$defs/name' }
+      project: { $ref: 'common.schema.yaml#/$defs/name' }
+      env: { enum: [dev, preview, prod], x-enum-ref: env }
+      scope: { const: platform }
+    oneOf:
+      - required: [tenant]
+      - required: [scope]
+
+  # ---- 计量事件：用量账本的唯一来源 ----
+  meteringEvent:
+    type: object
+    additionalProperties: false
+    required: [apiVersion, kind, id, source, seq, window, scope, item, quantity]
+    properties:
+      apiVersion: { $ref: 'common.schema.yaml#/$defs/apiVersion' }
+      kind: { const: MeteringEvent }
+      id: { type: string, minLength: 8 }
+      source:
+        type: object
+        additionalProperties: false
+        required: [type, id]
+        properties:
+          type: { enum: [node_agent, model_gateway, ingress_gateway, build, access_layer], x-enum-ref: metering_source }
+          id: { type: string }
+      seq:
+        description: 同一来源内单调递增，用于去重和发现缺失
+        type: integer
+        minimum: 0
+      window:
+        type: object
+        additionalProperties: false
+        required: [start, end]
+        properties:
+          start: { $ref: 'common.schema.yaml#/$defs/timestamp' }
+          end: { $ref: 'common.schema.yaml#/$defs/timestamp' }
+      scope: { $ref: '#/$defs/scope' }
+      object: { $ref: 'common.schema.yaml#/$defs/objectRef' }
+      agent: { type: string }
+      user: { type: string, description: 发起用户的假名化标识 }
+      harness: { enum: [native, external], x-enum-ref: harness_origin }
+      item:
+        enum: [cpu_core_seconds, memory_gb_hours, gpu_card_seconds, storage_local_gb_hours, storage_object_hot_gb_hours, storage_object_cold_gb_hours, storage_backup_gb_hours, network_egress_gb, ingress_requests, model_input_tokens, model_output_tokens, agent_runs, agent_tool_calls, sandbox_seconds, build_seconds, artifact_storage_gb_hours, external_harness_egress_bytes]
+        x-enum-ref: metering_item
+      quantity: { type: number, minimum: 0 }
+      model:
+        description: 模型类计量项必填
+        type: object
+        additionalProperties: false
+        required: [provider, model, version]
+        properties:
+          provider: { type: string }
+          model: { type: string }
+          version: { type: string }
+          cacheHit: { type: boolean }
+    allOf:
+      - if:
+          properties: { item: { enum: [model_input_tokens, model_output_tokens] } }
+        then:
+          required: [model]
+
+  # ---- 审计记录：只追加，哈希链 ----
+  auditRecord:
+    type: object
+    additionalProperties: false
+    required: [apiVersion, kind, id, seq, time, prevHash, hash, scope, actor, action, result]
+    properties:
+      apiVersion: { $ref: 'common.schema.yaml#/$defs/apiVersion' }
+      kind: { const: AuditRecord }
+      id: { type: string, minLength: 8 }
+      seq: { type: integer, minimum: 0 }
+      time: { $ref: 'common.schema.yaml#/$defs/timestamp' }
+      prevHash:
+        description: 同一分段内上一条记录的哈希。分段按租户划分，平台级操作单独一段。
+        $ref: 'common.schema.yaml#/$defs/sha256'
+      hash: { $ref: 'common.schema.yaml#/$defs/sha256' }
+      scope: { $ref: '#/$defs/scope' }
+      crossTenant:
+        description: 平台级主体访问了租户资源时为 true，同时写入平台审计流
+        type: boolean
+        default: false
+      actor:
+        type: object
+        additionalProperties: false
+        required: [type, id]
+        properties:
+          type: { enum: [human, agent, system], x-enum-ref: actor_type }
+          id: { type: string, description: 假名化标识 }
+          onBehalfOf: { type: string }
+          harness: { enum: [native, external], x-enum-ref: harness_origin }
+      action:
+        type: object
+        additionalProperties: false
+        required: [name]
+        properties:
+          name: { type: string }
+          class: { type: string, description: registry/action-classes.yaml 中的类别，如适用 }
+          tool: { enum: [plan, apply, status, diagnose, catalog, query], x-enum-ref: intent_tool }
+      object: { $ref: 'common.schema.yaml#/$defs/objectRef' }
+      plan:
+        type: object
+        additionalProperties: false
+        required: [id, hash]
+        properties:
+          id: { type: string }
+          hash: { $ref: 'common.schema.yaml#/$defs/sha256' }
+      result: { enum: [allowed, denied, succeeded, failed, queued] }
+      reason: { type: string }
+      buffered:
+        description: 是否经过本地缓冲后补记
+        type: boolean
+        default: false
+      payloadRef:
+        description: 涉及个人数据的内容单独加密存放，这里只放引用。销毁密钥即删除。
+        type: string

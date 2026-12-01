@@ -1,0 +1,13 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+apiVersion: fuheng.dev/v0
+kind: Data
+metadata: { name: shared-redis, tenant: tenant-multi, project: base, env: prod, aliases: [legacy-redis] }
+spec:
+  model: kv
+  protocol: redis
+  data_class: personal
+  engine: { name: redis, version: "7" }
+  instance: dedicated
+  scale: manual

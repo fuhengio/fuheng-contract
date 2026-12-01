@@ -1,0 +1,11 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+# expect: R7  策略不能把必须人确认的动作改成自动
+apiVersion: fuheng.dev/v0
+kind: Policy
+metadata: { name: bad-approval, tenant: acme }
+spec:
+  type: approval
+  rules:
+    - { actionClass: data.restore, require: auto }
