@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo/fuheng-mark-square-white.svg">
+    <img src="docs/assets/logo/fuheng-mark-square.svg" alt="符衡 Fuheng" width="96" height="96">
+  </picture>
+</p>
+
 # 符衡契约 Fuheng Contract
 
 **以符验真，以衡定度。** An open core. Capabilities by contract.
@@ -36,6 +43,7 @@ python tools/validate.py
 | 路径 | 内容 | 格式 |
 |---|---|---|
 | [docs/architecture.md](docs/architecture.md) | 架构概览：设计原则、对象模型、契约框架、多租户、数据层、安全、路线图 | 文档 |
+| [docs/assets/logo/](docs/assets/logo/) | 符衡图标：标志（浅色、深色背景各一）与应用图标。使用规则见 [TRADEMARK.md](TRADEMARK.md) | SVG |
 | [registry/enums.yaml](registry/enums.yaml) | 权威枚举表，所有枚举值的唯一出处 | YAML |
 | [registry/capabilities.yaml](registry/capabilities.yaml) | 能力目录 | YAML |
 | [registry/action-classes.yaml](registry/action-classes.yaml) | 动作类别、风险等级、恢复类白名单、累计规则 | YAML |
