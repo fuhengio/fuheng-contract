@@ -6,6 +6,7 @@ $id: https://fuheng.dev/contract/v0/plan.schema.yaml
 title: Plan
 description: |
   变更计划。存放在版本历史库中（不是 K8s 的状态存储），审计记录引用它的 id 和 hash。
+  MVP 阶段暂存为 K8s 自定义资源 plans.fuheng.dev 的 status（见 planrequest.schema.yaml），版本历史库就绪后迁出。
   语义规则：
     P1  status 为 approved 及之后的状态时，approval.approvedHash 必须等于 hash
     P2  cost.priced 为 false 时不得出现 monthlyDelta
@@ -164,7 +165,7 @@ properties:
       channel: { enum: [console, im], description: 审批走平台自己的通道 }
 
   status:
-    enum: [draft, pending_approval, approved, expired, superseded, executing, succeeded, failed, rolling_back, rolled_back, frozen]
+    enum: [draft, pending_approval, approved, rejected, expired, superseded, executing, succeeded, failed, rolling_back, rolled_back, frozen]
     x-enum-ref: plan_status
 
   rollbackOf:

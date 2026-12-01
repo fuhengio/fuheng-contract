@@ -72,7 +72,7 @@ enums:
   risk_level: [low, mid, high]
   action_kind: [recovery, adjust, change]
   reversibility: [reversible, conditional, restore_only, irreversible, no_snapshot]
-  plan_status: [draft, pending_approval, approved, expired, superseded, executing, succeeded, failed, rolling_back, rolled_back, frozen]
+  plan_status: [draft, pending_approval, approved, rejected, expired, superseded, executing, succeeded, failed, rolling_back, rolled_back, frozen]
   step_status: [pending, running, succeeded, failed, skipped, rolled_back]
   change_op: [create, update, delete]
   rollback_method: [snapshot, reverse_plan, none]

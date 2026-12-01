@@ -85,6 +85,15 @@ CEL_RULES = {
                  "R10：供应商的地域必须全部在 residency 之内"),
         ],
     },
+    "Plan": {
+        # Q2：请求提交后不可修改；Q3 的一部分：批准一经写入不可更改
+        "": [
+            rule("self.requestedBy == oldSelf.requestedBy", "requestedBy 提交后不可修改"),
+            rule("has(self.desired) == has(oldSelf.desired) && (!has(self.desired) || self.desired == oldSelf.desired)", "desired 提交后不可修改，请提交新的计划"),
+            rule("has(self.delete) == has(oldSelf.delete) && (!has(self.delete) || self.delete == oldSelf.delete)", "delete 提交后不可修改，请提交新的计划"),
+            rule("!has(oldSelf.approval) || (has(self.approval) && self.approval == oldSelf.approval)", "批准或驳回一经写入不可更改"),
+        ],
+    },
     "Policy": {
         "": [
             rule("self.type != 'model_routing' || has(self.default)", "模型路由策略必须给出 default"),
@@ -191,11 +200,40 @@ def status_schema(kind: str) -> dict:
     return convert(defs[key], "status.schema.yaml")
 
 
+def plan_status() -> dict:
+    """计划的 status：plan.schema.yaml 的计划文档，加上执行进度。字段由内核逐步写入，不设必填"""
+    doc = {k: v for k, v in SCHEMAS["plan.schema.yaml"]["properties"].items() if k not in ("apiVersion", "kind")}
+    node = convert({"type": "object", "properties": doc}, "plan.schema.yaml")
+    extra = convert(SCHEMAS["planrequest.schema.yaml"]["$defs"]["execution"], "planrequest.schema.yaml")
+    node["properties"].update(extra["properties"])
+    return node
+
+
+def all_kinds() -> dict:
+    return {**KINDS["kinds"], **KINDS.get("system_kinds", {})}
+
+
 def crd_for(kind: str) -> dict:
-    fname = f"{SCHEMA_OF[kind]}.schema.yaml"
-    spec = convert(SCHEMAS[fname]["properties"]["spec"], fname)
+    if kind == "Plan":
+        root = {k: v for k, v in SCHEMAS["planrequest.schema.yaml"].items() if k not in ("$defs",)}
+        spec = convert(root, "planrequest.schema.yaml")
+        status = plan_status()
+        columns = [
+            {"name": "Status", "type": "string", "jsonPath": ".status.status"},
+            {"name": "Risk", "type": "string", "jsonPath": ".status.risk.level"},
+            {"name": "Approval", "type": "string", "jsonPath": ".status.approval.mode"},
+            {"name": "Age", "type": "date", "jsonPath": ".metadata.creationTimestamp"},
+        ]
+    else:
+        fname = f"{SCHEMA_OF[kind]}.schema.yaml"
+        spec = convert(SCHEMAS[fname]["properties"]["spec"], fname)
+        status = status_schema(kind)
+        columns = [
+            {"name": "Phase", "type": "string", "jsonPath": ".status.phase"},
+            {"name": "Age", "type": "date", "jsonPath": ".metadata.creationTimestamp"},
+        ]
     attach_cel(spec, kind)
-    names = KINDS["kinds"][kind]
+    names = all_kinds()[kind]
     group = KINDS["group"]
     return {
         "apiVersion": "apiextensions.k8s.io/v1",
@@ -209,10 +247,7 @@ def crd_for(kind: str) -> dict:
             "versions": [{
                 "name": KINDS["version"], "served": True, "storage": True,
                 "subresources": {"status": {}},
-                "additionalPrinterColumns": [
-                    {"name": "Phase", "type": "string", "jsonPath": ".status.phase"},
-                    {"name": "Age", "type": "date", "jsonPath": ".metadata.creationTimestamp"},
-                ],
+                "additionalPrinterColumns": columns,
                 "schema": {"openAPIV3Schema": {
                     "type": "object",
                     "properties": {
@@ -220,7 +255,7 @@ def crd_for(kind: str) -> dict:
                         "kind": {"type": "string"},
                         "metadata": {"type": "object"},
                         "spec": spec,
-                        "status": status_schema(kind),
+                        "status": status,
                     },
                     "required": ["spec"],
                 }},
@@ -236,7 +271,7 @@ def render(kind: str) -> str:
 def main() -> int:
     check = "--check" in sys.argv
     OUT.mkdir(exist_ok=True)
-    expected = {f"{KINDS['kinds'][k]['plural']}.{KINDS['group']}.yaml": render(k) for k in KINDS["kinds"]}
+    expected = {f"{all_kinds()[k]['plural']}.{KINDS['group']}.yaml": render(k) for k in all_kinds()}
     stale = []
     for name, text in expected.items():
         path = OUT / name

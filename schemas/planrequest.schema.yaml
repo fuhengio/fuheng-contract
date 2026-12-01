@@ -1,0 +1,78 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: https://fuheng.dev/contract/v0/planrequest.schema.yaml
+title: PlanRequest
+description: |
+  计划在 K8s 里的载体 plans.fuheng.dev（MVP 阶段；版本历史库就绪后迁出）。
+  spec 是提交者写的变更请求；status 是内核生成的计划（字段见 plan.schema.yaml）与执行进度，只有内核能写。
+  一个计划只涉及一个租户的一个环境；租户级对象（如凭证）可以随任一环境的计划提交。
+  语义规则（由准入策略与内核执行）：
+    Q1  requestedBy 必须等于提交者在 K8s 中的身份
+    Q2  desired、delete、requestedBy 提交后不可修改；要改就提交新的计划
+    Q3  approval 只能由人以本人身份写入：by 等于写入者身份，且写入者不是服务账号（Agent 不能批准）
+    Q4  approval.hash 必须等于 status.hash，批准的就是这一份计划；不等则不执行
+    Q5  只有内核的身份可以直接写入八个对象；其他身份只能经计划变更（集群管理员保留应急权限）
+
+type: object
+additionalProperties: false
+required: [requestedBy]
+anyOf:
+  - required: [desired]
+  - required: [delete]
+properties:
+  requestedBy: { type: string, minLength: 1, description: 提交者在 K8s 中的身份 }
+  reason: { type: string, description: 变更原因，业务语言 }
+  desired:
+    description: 要创建或更新的对象描述，内容与 fuheng apply 的描述文件相同
+    type: array
+    minItems: 1
+    items: { type: object }
+  delete:
+    description: 要删除的对象
+    type: array
+    minItems: 1
+    items:
+      type: object
+      additionalProperties: false
+      required: [kind, name]
+      properties:
+        kind: { enum: [App, Data, Model, Job, Route, Policy, Agent, Credential], x-enum-ref: kind }
+        name: { $ref: 'common.schema.yaml#/$defs/name' }
+        project: { $ref: 'common.schema.yaml#/$defs/name' }
+        env: { enum: [dev, preview, prod], x-enum-ref: env }
+  approval:
+    type: object
+    additionalProperties: false
+    required: [decision, hash, by]
+    properties:
+      decision: { enum: [approve, reject] }
+      hash: { $ref: 'common.schema.yaml#/$defs/sha256' }
+      by: { type: string, minLength: 1 }
+      comment: { type: string }
+
+$defs:
+  # status 在 plan.schema.yaml 的字段之外，另有以下执行进度
+  execution:
+    type: object
+    properties:
+      message: { type: string }
+      observedGeneration: { type: integer, minimum: 0 }
+      rollbackPlan: { type: string, description: 失败后内核生成的回滚计划编号 }
+      stepStartedAt: { $ref: 'common.schema.yaml#/$defs/timestamp', description: 当前步骤开始执行的时间，用于判断超时 }
+      snapshot:
+        description: 执行前各对象的上一版描述，回滚时按原样恢复；previous 为空表示执行前不存在
+        type: array
+        items:
+          type: object
+          required: [object]
+          properties:
+            object:
+              type: object
+              properties:
+                kind: { type: string }
+                name: { type: string }
+                project: { type: string }
+                env: { type: string }
+            previous: { type: object }

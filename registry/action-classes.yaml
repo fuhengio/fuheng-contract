@@ -117,6 +117,11 @@ classes:
 
   # ---------- 改变期望状态 ----------
   - { id: app.deploy,            title: 发布应用版本,                     kind: change, risk_level: mid,  plan_required: true, approval: policy, reversibility: reversible }
+  - { id: app.delete,            title: 下线应用,                         kind: change, risk_level: mid,  plan_required: true, approval: policy, reversibility: reversible }
+  - { id: data.create,           title: 创建数据对象,                     kind: change, risk_level: mid,  plan_required: true, approval: policy, reversibility: reversible }
+  - { id: data.update,           title: 修改数据对象的描述,               kind: change, risk_level: mid,  plan_required: true, approval: policy, reversibility: reversible }
+  - { id: data.release,          title: 释放数据对象（保留数据）,         kind: change, risk_level: mid,  plan_required: true, approval: policy, reversibility: reversible }
+  - { id: secret.create,         title: 新建凭证,                         kind: change, risk_level: mid,  plan_required: true, approval: policy, reversibility: reversible }
   - { id: config.update,         title: 修改配置,                         kind: change, risk_level: mid,  plan_required: true, approval: policy, reversibility: reversible }
   - { id: secret.rotate,         title: 轮换凭证,                         kind: change, risk_level: mid,  plan_required: true, approval: policy, reversibility: reversible }
   - { id: schema.compatible,     title: 兼容性表结构变更（加字段、加索引）, kind: change, risk_level: mid,  plan_required: true, approval: policy, reversibility: reversible }
@@ -133,11 +138,26 @@ classes:
   - { id: data.tier_upgrade,     title: 引擎升档,                         kind: change, risk_level: high, plan_required: true, approval: human,  reversibility: conditional }
   - { id: provider.replace,      title: 更换能力提供者,                   kind: change, risk_level: high, plan_required: true, approval: human,  reversibility: conditional }
   - { id: profile.resize,        title: 规格档位升降,                     kind: change, risk_level: high, plan_required: true, approval: human,  reversibility: conditional }
+  - { id: secret.delete,         title: 删除凭证（值随之销毁）,           kind: change, risk_level: high, plan_required: true, approval: human,  reversibility: irreversible }
   - { id: data.delete,           title: 删除数据或数据卷,                 kind: change, risk_level: high, plan_required: true, approval: human,  reversibility: irreversible }
   - { id: network.policy_change, title: 修改网络策略或租户互通,           kind: change, risk_level: high, plan_required: true, approval: human,  reversibility: reversible }
   - { id: vm.passthrough_change, title: 变更带设备直通的虚拟机,           kind: change, risk_level: high, plan_required: true, approval: human,  reversibility: no_snapshot }
 
 # approval 为 policy 的动作，在没有匹配的 Policy 规则时的审批方式。
+# 对象变更到动作类别的对应。内核生成计划时按此取类别，再由类别带出风险、审批与可回滚性（KN-05）。
+# 未列出的种类按 default 处理；Policy 的 network 类型另按 network.policy_change 处理。
+change_classes:
+  App:        { create: app.deploy,    update: app.deploy,    delete: app.delete }
+  Data:       { create: data.create,   update: data.update,   delete: data.release }
+  Credential: { create: secret.create, update: secret.rotate, delete: secret.delete }
+  Route:      { create: route.expose,  update: route.expose,  delete: config.update }
+  default:    { create: config.update, update: config.update, delete: config.update }
+  overrides:
+    - { kind: Policy, when: { type: network }, class: network.policy_change }
+
+# 只涉及租户级对象（如凭证）的计划没有环境，按 prod 判定审批方式
+envless_plan_env: prod
+
 policy_default:
   prod: human
   preview: auto

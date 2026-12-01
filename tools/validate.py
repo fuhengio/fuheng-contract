@@ -154,6 +154,20 @@ class Checker:
         self.expect(len(fo.get("kernel_prechecks", [])) >= 3 and len(fo.get("post_checks", [])) >= 1,
                     "recover.failover 必须有内核的事前核对和事后核对")
 
+        # 对象变更到动作类别的对应：只能指向存在、且必须走计划的类别
+        cc = doc["change_classes"]
+        for kind, ops in cc.items():
+            if kind == "overrides":
+                for o in ops:
+                    self.expect(o["class"] in self.actions and self.actions[o["class"]]["plan_required"], f"change_classes.overrides 指向无效类别 {o['class']}")
+                continue
+            self.expect(kind == "default" or kind in e["kind"], f"change_classes 里的 {kind} 不是对象种类")
+            self.expect(set(ops) == set(e["change_op"]), f"change_classes.{kind} 必须覆盖 create、update、delete")
+            for op, cls in ops.items():
+                self.expect(cls in self.actions and self.actions[cls]["plan_required"], f"change_classes.{kind}.{op} 指向无效类别 {cls}")
+        self.expect(cc["Data"]["delete"] != "data.delete", "删除 Data 对象默认只释放实例、保留数据，不能直接对应 data.delete")
+        self.expect(doc.get("envless_plan_env") == "prod", "没有环境的计划必须按 prod 判定审批方式")
+
         pd = doc.get("policy_default", {})
         self.expect(set(pd) == set(e["env"]), "policy_default 未覆盖全部环境")
         self.expect(pd.get("prod") == "human", "生产环境中 approval 为 policy 的动作，默认必须人确认")
