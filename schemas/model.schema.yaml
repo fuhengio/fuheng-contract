@@ -33,6 +33,7 @@ properties:
         description: 云端供应商，按顺序降级。每一项都必须锁定模型版本，并且是已通过评测的组合。
         type: array
         minItems: 1
+        maxItems: 8
         items:
           type: object
           additionalProperties: false
@@ -41,12 +42,13 @@ properties:
             provider: { type: string }
             model: { type: string }
             version: { type: string, description: 锁定的模型版本 }
-            credential: { $ref: 'common.schema.yaml#/$defs/secretRef' }
+            credential: { $ref: 'common.schema.yaml#/$defs/credentialRef' }
             regions:
               description: 该供应商处理数据的地域，用于驻留判断
               type: array
               minItems: 1
-              items: { type: string }
+              maxItems: 16
+              items: { $ref: '#/$defs/region' }
 
       local:
         type: object
@@ -65,6 +67,7 @@ properties:
         description: 允许送入该模型的数据分级。只能比路由矩阵更严。
         type: array
         minItems: 1
+        maxItems: 4
         uniqueItems: true
         items: { enum: [public, internal, confidential, personal], x-enum-ref: data_class }
 
@@ -72,7 +75,8 @@ properties:
         description: 数据允许到达的地域。供应商的 regions 不在其内的不进入候选。
         type: array
         minItems: 1
-        items: { type: string }
+        maxItems: 16
+        items: { $ref: '#/$defs/region' }
 
       quota:
         type: object
@@ -98,3 +102,10 @@ allOf:
       properties: { spec: { properties: { location: { const: local } } } }
     then:
       properties: { spec: { required: [local] } }
+
+$defs:
+  region:
+    description: 地域标识，如 cn-chengdu、cn-east-2。上限用于约束 CEL 规则的求值成本
+    type: string
+    minLength: 1
+    maxLength: 64

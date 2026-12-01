@@ -85,10 +85,11 @@ $defs:
   approval:
     type: object
     additionalProperties: false
-    required: [type, rules]
+    required: [type, approvals]
     properties:
       type: { const: approval }
-      rules:
+      approvals:
+        description: 各类动作的审批要求。只能比 action-classes.yaml 的默认值更严（字段名不用 rules，避免与 model_routing 的 rules 同名不同构）
         type: array
         minItems: 1
         items:

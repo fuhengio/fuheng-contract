@@ -22,6 +22,28 @@ jobs:
           python-version: "3.13"
       - run: pip install pyyaml jsonschema
       - run: python tools/validate.py
+      - name: crds/ 与契约一致
+        run: python tools/gen_crd.py --check
+
+  proto:
+    name: 生命周期接口编译
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y protobuf-compiler libprotobuf-dev
+      - run: protoc -I lifecycle -I /usr/include --descriptor_set_out=/dev/null lifecycle/lifecycle.proto
+
+  crd-k8s:
+    name: CRD 集群实测
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install pyyaml
+      - uses: helm/kind-action@v1
+      - run: bash tools/test_crds_k8s.sh
 
   boundary:
     name: 开源边界检查

@@ -26,13 +26,16 @@ import sys
 
 import yaml
 from jsonschema import Draft202012Validator
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from naming import namespace_for  # noqa: E402
 from referencing import Registry, Resource
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 KIND_TO_SCHEMA = {
     "App": "app", "Data": "data", "Model": "model", "Job": "job", "Route": "route",
-    "Policy": "policy", "Agent": "agent", "Secret": "secret",
+    "Policy": "policy", "Agent": "agent", "Credential": "credential",
     "Provider": "provider", "Plan": "plan",
     "MeteringEvent": "records", "AuditRecord": "records",
     "Package": "package", "Entitlement": "entitlement",
@@ -71,6 +74,7 @@ class Checker:
         self.routing = load(reg / "routing-matrix.yaml")
         self.feasibility = load(reg / "feasibility.yaml")
         self.marketplace = load(reg / "marketplace.yaml")
+        self.kinds_doc = load(reg / "kinds.yaml")
         self.assertions = load(ROOT / "conformance" / "assertions.yaml")
 
         self.schemas = {}
@@ -99,6 +103,7 @@ class Checker:
         self._check_feasibility()
         self._check_assertions()
         self._check_marketplace()
+        self._check_kinds()
 
     def _check_enums_and_capabilities(self) -> None:
         e = self.enums
@@ -272,6 +277,27 @@ class Checker:
         self.expect(actions_hosted, "运维动作部分的断言必须全部是托管级：自动执行的动作不分合规级别")
         self.expect(len(self.assertions.get("kernel_assertions", [])) >= 10, "缺少内核一侧的断言")
 
+    def _check_kinds(self) -> None:
+        k = self.kinds_doc
+        self.expect(set(k["kinds"]) == set(self.enums["kind"]), "kinds.yaml 未覆盖全部对象种类")
+        plurals = [v["plural"] for v in k["kinds"].values()]
+        self.expect(len(plurals) == len(set(plurals)), "对象的复数名有重复")
+        shorts = [s for v in k["kinds"].values() for s in v["shortNames"]]
+        self.expect(len(shorts) == len(set(shorts)), "对象的简称有重复")
+        self.expect(all(s.startswith("f") for s in shorts), "简称必须以 f 开头")
+        self.expect("Secret" not in k["kinds"], "不得使用与 K8s 自带资源同名且涉及凭证的 Secret")
+        self.expect(k["mapping"]["field_validation"] == "Strict", "写入 K8s 必须使用严格字段校验")
+        # 命名空间规则的参考实现与用例
+        a = namespace_for(self.kinds_doc, "acme", "demo", "prod")
+        self.expect(a == "f-acme-demo-prod", f"命名空间规则错误：{a}")
+        self.expect(namespace_for(self.kinds_doc, "acme") == "f-acme", "租户作用域的命名空间错误")
+        long1 = namespace_for(self.kinds_doc, "t" * 40, "p" * 40, "prod")
+        long2 = namespace_for(self.kinds_doc, "t" * 40, "p" * 41, "prod")
+        self.expect(len(long1) <= 63 and len(long2) <= 63, "超长命名空间未截断到 63 个字符以内")
+        self.expect(long1 != long2, "两个不同的超长名称截断后相同")
+        self.expect(namespace_for(self.kinds_doc, "t" * 40, "p" * 40, "prod") == long1, "截断结果不稳定")
+        self.expect(re.fullmatch(r"[a-z0-9]([-a-z0-9]*[a-z0-9])?", long1) is not None, f"截断后不是合法的命名空间名：{long1}")
+
     def _check_marketplace(self) -> None:
         e, m = self.enums, self.marketplace
         self.expect(set(m["package_kinds"]) == set(e["package_kind"]), "package_kinds 与枚举不一致")
@@ -359,7 +385,7 @@ class Checker:
                     if rule["use"] == "cloud" and classes & cloud_denied:
                         out.append(("R2", f"不得把 {sorted(classes & cloud_denied)} 路由到云端"))
             elif spec["type"] == "approval":
-                for rule in spec["rules"]:
+                for rule in spec["approvals"]:
                     cls = self.actions.get(rule["actionClass"])
                     if cls is None:
                         out.append(("R4", f"未知的动作类别 {rule['actionClass']}"))
@@ -617,6 +643,8 @@ class Checker:
             ("安装能力包改为由策略决定", lambda c: c.actions["package.install_capability"].__setitem__("approval", "policy")),
             ("应用包可以装到平台作用域", lambda c: c.marketplace["app_permission_ceiling"].__setitem__("scope", "platform")),
             ("参考能力包去掉关系库", lambda c: c.marketplace["reference_set"].__setitem__("packages", [p for p in c.marketplace["reference_set"]["packages"] if p["capability"] != "data.relational"])),
+            ("写入 K8s 不用严格字段校验", lambda c: c.kinds_doc["mapping"].__setitem__("field_validation", "Warn")),
+            ("对象改回 Secret", lambda c: c.kinds_doc["kinds"].__setitem__("Secret", {"plural": "secrets", "singular": "secret", "shortNames": ["fs"], "scope": "tenant"})),
             ("卸载默认删除数据", lambda c: c.marketplace["uninstall"].__setitem__("keep_data_by_default", False)),
         ]
         for title, mutate in mutations:

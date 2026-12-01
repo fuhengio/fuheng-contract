@@ -8,8 +8,8 @@ spec:
   location: cloud
   purpose: chat
   providers:
-    - { provider: provider-a, model: chat-large, version: "2026-09", credential: { secret: provider-a-key }, regions: [cn] }
-    - { provider: provider-b, model: chat-pro, version: "3.1", credential: { secret: provider-b-key }, regions: [cn] }
+    - { provider: provider-a, model: chat-large, version: "2026-09", credential: { credential: provider-a-key }, regions: [cn] }
+    - { provider: provider-b, model: chat-pro, version: "3.1", credential: { credential: provider-b-key }, regions: [cn] }
   strategy: cost_then_latency
   allowedDataClasses: [public, internal]
   residency: [cn]

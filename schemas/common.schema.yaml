@@ -36,7 +36,7 @@ $defs:
         uniqueItems: true
         items: { $ref: '#/$defs/name' }
 
-  # 可以归属到租户、项目或环境任一层的对象：Model、Policy、Agent、Secret
+  # 可以归属到租户、项目或环境任一层的对象：Model、Policy、Agent、Credential
   tenantMetadata:
     type: object
     additionalProperties: false
@@ -113,16 +113,16 @@ $defs:
     required: [kind, name]
     properties:
       project: { $ref: '#/$defs/name' }
-      kind: { enum: [App, Data, Model, Job, Route, Policy, Agent, Secret], x-enum-ref: kind }
+      kind: { enum: [App, Data, Model, Job, Route, Policy, Agent, Credential], x-enum-ref: kind }
       name: { $ref: '#/$defs/name' }
 
   # 对凭证的引用。描述里只出现引用，不出现密钥值。
-  secretRef:
+  credentialRef:
     type: object
     additionalProperties: false
-    required: [secret]
+    required: [credential]
     properties:
-      secret: { $ref: '#/$defs/name' }
+      credential: { $ref: '#/$defs/name' }
       key: { type: string }
 
   # App 和 Job 的来源：代码仓库、现成镜像，或已编译的制品
@@ -137,7 +137,7 @@ $defs:
       path: { type: string, description: 仓库内的子目录 }
       stack: { type: string, description: 技术栈提示，如 java-spring-boot、go、nextjs }
       image: { type: string }
-      pullSecret: { $ref: '#/$defs/secretRef' }
+      pullSecret: { $ref: '#/$defs/credentialRef' }
       artifact: { type: string, description: 制品地址，如 jar 包 }
       runtime: { type: string, description: 运行时及版本，如 jdk8、jdk17 }
       command:
@@ -159,7 +159,7 @@ $defs:
     properties:
       name: { type: string, pattern: '^[A-Za-z_][A-Za-z0-9_]*$' }
       value: { type: string }
-      secretRef: { $ref: '#/$defs/secretRef' }
+      credentialRef: { $ref: '#/$defs/credentialRef' }
     oneOf:
       - required: [value]
-      - required: [secretRef]
+      - required: [credentialRef]

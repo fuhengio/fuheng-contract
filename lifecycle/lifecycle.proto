@@ -59,7 +59,8 @@ service ProviderLifecycle {
 
 // 每个会改变状态的请求都带这个上下文。
 message OperationContext {
-  // 幂等键。同一个键重复调用必须返回同一个 Operation，不得重复执行。
+  // 幂等键，由内核生成并保证全局唯一（见 semantics.md 的 K7）。
+  // 同一个键重复调用必须返回同一个 Operation，不得重复执行。
   // 同一个键配不同的参数，返回 CONFLICT。
   string idempotency_key = 1;
 
@@ -131,6 +132,7 @@ message Error {
 }
 
 message InstanceRef {
+  // 实例编号，由内核分配并保证全局唯一（见 semantics.md 的 K7）
   string instance_id = 1;
 }
 

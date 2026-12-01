@@ -14,7 +14,7 @@ spec:
   resources: { cpu: "1", memory: 1Gi }
   env:
     - { name: SPRING_PROFILES_ACTIVE, value: prod }
-    - { name: DB_PASSWORD, secretRef: { secret: jeepay-db, key: password } }
+    - { name: DB_PASSWORD, credentialRef: { credential: jeepay-db, key: password } }
   dependsOn:
     - { kind: Data, name: jeepay-mysql }
     - { kind: Data, name: jeepay-redis }

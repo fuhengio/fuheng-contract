@@ -47,7 +47,7 @@ properties:
                 description: auto 自动申请和续期；custom 使用自带证书；none 不加密（仅限内部）
                 enum: [auto, custom, none]
                 x-enum-ref: tls_mode
-              certificate: { $ref: 'common.schema.yaml#/$defs/secretRef' }
+              certificate: { $ref: 'common.schema.yaml#/$defs/credentialRef' }
             if: { properties: { mode: { const: custom } } }
             then: { required: [certificate] }
           auth:

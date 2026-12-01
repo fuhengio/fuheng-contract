@@ -13,7 +13,7 @@ spec:
   replicas: { min: 1, max: 2 }
   resources: { cpu: "1", memory: 1Gi }
   env:
-    - { name: DB_PASSWORD, secretRef: { secret: shared-db, key: password } }
+    - { name: DB_PASSWORD, credentialRef: { credential: shared-db, key: password } }
   dependsOn:
     - { kind: Data, project: base, name: shared-mysql }
     - { kind: Data, project: base, name: shared-redis }

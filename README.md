@@ -30,11 +30,11 @@ python tools/validate.py
 
 | 项 | 内容 |
 |---|---|
-| 版本 | v0（初稿） |
+| 版本 | v0.2（初稿） |
 | 许可证 | Apache-2.0。全文见 [LICENSE](LICENSE)，署名与商标声明见 [NOTICE](NOTICE)，名称使用规则见 [TRADEMARK.md](TRADEMARK.md) |
 | 日期 | 2026-12-01 |
 | 对应文档 | [架构概览](docs/architecture.md) |
-| 状态 | 初稿。自检通过；可执行的合规测试套件和 CRD 尚未编写 |
+| 状态 | 初稿。自检通过；CRD 已生成并在 K8s 集群上实测；可执行的合规测试套件尚未编写 |
 
 本规范是架构文档里"契约"的机器可读版本。内核、提供者适配器、合规测试都以它为准。架构文档讲原因和取舍，这里只给定义。
 
@@ -49,6 +49,7 @@ python tools/validate.py
 | [registry/action-classes.yaml](registry/action-classes.yaml) | 动作类别、风险等级、恢复类白名单、累计规则 | YAML |
 | [registry/routing-matrix.yaml](registry/routing-matrix.yaml) | 数据分级到模型路由的映射 | YAML |
 | [registry/feasibility.yaml](registry/feasibility.yaml) | 部署形态与档位的可行组合、安全底线 | YAML |
+| [registry/kinds.yaml](registry/kinds.yaml) | 对象在 K8s 里的名称、简称，以及命名空间、标签的映射规则 | YAML |
 | [registry/marketplace.yaml](registry/marketplace.yaml) | 应用市场规则：包的种类、可信等级、准入检查、授权到期行为 | YAML |
 | [schemas/](schemas/) | 八个对象、Provider、Plan、计量事件、审计记录的字段定义 | JSON Schema（2020-12），以 YAML 书写 |
 | [lifecycle/lifecycle.proto](lifecycle/lifecycle.proto) | 内核与提供者之间的生命周期接口 | Protocol Buffers 3 |
@@ -58,6 +59,9 @@ python tools/validate.py
 | [examples/invalid/](examples/invalid/) | 反例，每个文件第一行写明预期在哪一层失败 | YAML |
 | [examples/routing-cases.yaml](examples/routing-cases.yaml) | 模型路由求值用例，内核的路由实现必须得出同样的结果 | YAML |
 | [tools/validate.py](tools/validate.py) | 自检脚本，同时是语义规则和路由求值的参考实现 | Python |
+| [crds/](crds/) | 八个对象的 K8s CRD，由 `tools/gen_crd.py` 从 schema 生成，请勿手改 | YAML |
+| [tools/gen_crd.py](tools/gen_crd.py) | CRD 生成工具；条件约束和部分语义规则（R1、R5、R6、R10）以 CEL 规则写入 CRD | Python |
+| [tools/test_crds_k8s.sh](tools/test_crds_k8s.sh) | 在真实集群上安装 CRD，并用严格字段校验检验全部示例 | Bash |
 
 ## 契约的七个部分落在哪里
 
@@ -82,7 +86,7 @@ python tools/validate.py
 | Model | [model.schema.yaml](schemas/model.schema.yaml) | 租户、项目、环境或平台 |
 | Policy | [policy.schema.yaml](schemas/policy.schema.yaml) | 租户、项目、环境或平台 |
 | Agent | [agent.schema.yaml](schemas/agent.schema.yaml) | 租户、项目、环境或平台 |
-| Secret | [secret.schema.yaml](schemas/secret.schema.yaml) | 租户、项目、环境或平台 |
+| Credential | [credential.schema.yaml](schemas/credential.schema.yaml) | 租户、项目、环境或平台 |
 | Provider | [provider.schema.yaml](schemas/provider.schema.yaml) | 平台 |
 | Plan | [plan.schema.yaml](schemas/plan.schema.yaml) | 租户或平台；存放在版本历史库 |
 | MeteringEvent、AuditRecord | [records.schema.yaml](schemas/records.schema.yaml) | 租户或平台；只追加 |
@@ -189,8 +193,7 @@ python tools/validate.py
 
 | 缺口 | 说明 |
 |---|---|
-| CRD | 采用方案 B 后八个对象以 K8s 自定义资源存储。CRD 要求 schema 不含引用，需要从这里的 JSON Schema 展开生成，生成工具未写 |
-| proto 未经编译 | 编写本规范的机器上没有 protoc，`lifecycle.proto` 只经过人工检查，没有编译验证 |
+| CRD 拦不住的规则 | 跨对象的规则（如 R2、R7、R8）CRD 无法表达，由内核的准入控制负责，尚未实现 |
 | 可执行的合规测试 | `assertions.yaml` 只是断言清单，测试套件是阶段 1 的工作 |
 | API 组名 | 组名为 `fuheng.dev`。v0 阶段组名和版本号都可能调整 |
 | 暂定数值 | 恢复类动作的频率上限、累计规则的权重和阈值、各方法的默认超时都是暂定值，待实测 |

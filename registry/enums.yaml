@@ -8,7 +8,7 @@ kind: EnumRegistry
 
 enums:
   # ---- 对象与作用域 ----
-  kind: [App, Data, Model, Job, Route, Policy, Agent, Secret]
+  kind: [App, Data, Model, Job, Route, Policy, Agent, Credential]
   scope: [tenant, platform]
   env: [dev, preview, prod]
 

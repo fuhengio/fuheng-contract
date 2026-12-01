@@ -172,7 +172,7 @@ properties:
               additionalProperties: false
               required: [kind, name]
               properties:
-                kind: { enum: [App, Data, Job, Route, Policy, Agent, Secret, Model] }
+                kind: { enum: [App, Data, Job, Route, Policy, Agent, Credential, Model] }
                 name: { $ref: 'common.schema.yaml#/$defs/name' }
           dataClasses:
             description: 该应用将存放的数据的分级

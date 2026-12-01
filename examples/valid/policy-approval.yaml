@@ -7,5 +7,5 @@ kind: Policy
 metadata: { name: prod-approval, tenant: acme }
 spec:
   type: approval
-  rules:
+  approvals:
     - { actionClass: app.deploy, env: prod, require: human }
