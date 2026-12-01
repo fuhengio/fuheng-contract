@@ -18,6 +18,8 @@ enums:
   data_protocol: [postgres, mysql, mongodb, redis, amqp, rocketmq, qdrant, clickhouse, elasticsearch, s3, zookeeper, nacos]
   data_instance: [shared, dedicated]
   data_scale: [auto, manual]
+  # 对象状态里的阶段，见 schemas/status.schema.yaml
+  object_phase: [Pending, Progressing, Running, Failed, Unsupported, Deleting]
 
   # ---- 路由矩阵各列的取值（按从松到严排列）----
   route_cloud: [allow, allow_residency, deny]

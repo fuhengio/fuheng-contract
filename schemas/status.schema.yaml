@@ -1,0 +1,74 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+$schema: https://json-schema.org/draft/2020-12/schema
+$id: https://fuheng.dev/contract/v0/status.schema.yaml
+title: Status
+description: |
+  内核写回对象的状态。用户的描述里不写 status，命令行和 AI 助手读它来判断对象是否可用。
+  阶段的含义：
+    Pending      已提交，内核尚未处理，或在等待外部条件（如等待录入凭证值）
+    Progressing  正在创建、更新或等待依赖就绪
+    Running      可用，且已是最新一次提交的结果（observedGeneration 等于 metadata.generation）
+    Failed       失败，message 给出原因；部分失败会在条件变化后自行恢复
+    Unsupported  描述合法，但用到了当前内核或提供者尚不支持的能力，message 列出缺少什么
+    Deleting     正在删除，等待提供者清理
+
+$defs:
+  phase:
+    enum: [Pending, Progressing, Running, Failed, Unsupported, Deleting]
+    x-enum-ref: object_phase
+
+  common:
+    type: object
+    required: [phase]
+    properties:
+      phase: { $ref: '#/$defs/phase' }
+      message: { type: string }
+      observedGeneration: { type: integer, minimum: 0 }
+
+  app:
+    type: object
+    properties:
+      phase: { $ref: '#/$defs/phase' }
+      message: { type: string }
+      observedGeneration: { type: integer, minimum: 0 }
+      readyReplicas: { type: integer, minimum: 0 }
+      desiredReplicas: { type: integer, minimum: 0 }
+      endpoints:
+        description: 集群内访问地址，如 web.f-acme-shop-dev.svc:80
+        type: array
+        items: { type: string }
+
+  data:
+    type: object
+    properties:
+      phase: { $ref: '#/$defs/phase' }
+      message: { type: string }
+      observedGeneration: { type: integer, minimum: 0 }
+      provider: { type: string, description: 承载该对象的提供者 }
+      instanceId: { type: string, description: 内核分配的实例编号，全局唯一（lifecycle/semantics.md K7） }
+      endpoint:
+        type: object
+        properties:
+          host: { type: string }
+          port: { type: integer }
+          database: { type: string }
+      operation:
+        description: 进行中的提供者操作
+        type: object
+        properties:
+          id: { type: string }
+          method: { type: string }
+
+  credential:
+    type: object
+    properties:
+      phase: { $ref: '#/$defs/phase' }
+      message: { type: string }
+      observedGeneration: { type: integer, minimum: 0 }
+      version: { type: integer, minimum: 1, description: 已生效的凭证版本 }
+      keys:
+        description: 已就绪的键名（只有名字，没有值）
+        type: array
+        items: { type: string }

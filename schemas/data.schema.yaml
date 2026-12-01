@@ -78,6 +78,13 @@ properties:
 
       resources: { $ref: 'common.schema.yaml#/$defs/resources' }
 
+      credential:
+        description: |
+          访问该数据所用的账号，引用一个含 username、password 两个键的 Credential。
+          省略时由平台生成一个只属于本对象的账号，只注入给在 dependsOn 里声明了本对象的应用。
+          需要让老系统沿用固定账号、或让多个对象共用一个账号时才指定。
+        $ref: 'common.schema.yaml#/$defs/credentialRef'
+
       profile:
         enum: [standard, performance]
         x-enum-ref: performance_profile

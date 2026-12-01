@@ -182,6 +182,15 @@ def attach_cel(spec: dict, kind: str) -> None:
         node["x-kubernetes-validations"] = rules
 
 
+def status_schema(kind: str) -> dict:
+    """状态字段来自 schemas/status.schema.yaml；还没定义的对象保留任意字段"""
+    defs = SCHEMAS["status.schema.yaml"]["$defs"]
+    key = kind.lower()
+    if key not in defs:
+        return {"type": "object", "x-kubernetes-preserve-unknown-fields": True}
+    return convert(defs[key], "status.schema.yaml")
+
+
 def crd_for(kind: str) -> dict:
     fname = f"{SCHEMA_OF[kind]}.schema.yaml"
     spec = convert(SCHEMAS[fname]["properties"]["spec"], fname)
@@ -211,7 +220,7 @@ def crd_for(kind: str) -> dict:
                         "kind": {"type": "string"},
                         "metadata": {"type": "object"},
                         "spec": spec,
-                        "status": {"type": "object", "x-kubernetes-preserve-unknown-fields": True},
+                        "status": status_schema(kind),
                     },
                     "required": ["spec"],
                 }},

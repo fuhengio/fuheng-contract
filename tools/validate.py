@@ -297,6 +297,14 @@ class Checker:
         self.expect(long1 != long2, "两个不同的超长名称截断后相同")
         self.expect(namespace_for(self.kinds_doc, "t" * 40, "p" * 40, "prod") == long1, "截断结果不稳定")
         self.expect(re.fullmatch(r"[a-z0-9]([-a-z0-9]*[a-z0-9])?", long1) is not None, f"截断后不是合法的命名空间名：{long1}")
+        # 依赖注入的环境变量：协议必须存在，URL 模板只能引用已注入的键
+        dep = k["mapping"]["dependency_env"]
+        self.expect("{NAME}" in dep["prefix"], "dependency_env.prefix 必须含 {NAME}")
+        for proto, rule in dep["by_protocol"].items():
+            self.expect(proto in self.enums["data_protocol"], f"dependency_env 里的协议 {proto} 不在 data_protocol 枚举中")
+            placeholders = set(re.findall(r"\{([A-Z_]+)\}", rule.get("url", "")))
+            self.expect(placeholders <= set(rule["keys"]), f"dependency_env.{proto}.url 引用了未注入的键 {placeholders - set(rule['keys'])}")
+            self.expect("PASSWORD" in rule["keys"], f"dependency_env.{proto} 必须注入 PASSWORD")
 
     def _check_marketplace(self) -> None:
         e, m = self.enums, self.marketplace
