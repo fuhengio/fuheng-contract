@@ -1,0 +1,60 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: 规范自检
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install pyyaml jsonschema
+      - run: python tools/validate.py
+
+  boundary:
+    name: 开源边界检查
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 不得引用商业仓库
+        run: |
+          if grep -rIn -E "codeup\.aliyun\.com|devops\.aliyun\.com" --exclude-dir=.git --exclude-dir=.github .; then
+            echo "::error::开源仓库不得引用商业仓库"
+            exit 1
+          fi
+
+      - name: 不得包含密钥
+        run: |
+          if grep -rIn -E "BEGIN (RSA |EC |OPENSSH |DSA )?PRIVATE KEY|AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{36}" --exclude-dir=.git --exclude-dir=.github .; then
+            echo "::error::发现疑似密钥"
+            exit 1
+          fi
+
+      - name: 不得包含本机路径
+        run: |
+          if grep -rIn -E "[A-Za-z]:\\\\Users\\\\|/home/[a-z]+/|/Users/[A-Za-z]+/" --exclude-dir=.git --exclude-dir=.github .; then
+            echo "::error::发现本机路径"
+            exit 1
+          fi
+
+      - name: 邮箱只允许公开联系邮箱和示例域名
+        run: |
+          found=$(grep -rIhoE "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}" --exclude-dir=.git --exclude-dir=.github --exclude=LICENSE . \
+            | grep -vE "^services@kavoyo\.com$|@[A-Za-z0-9.-]+\.(example|internal)$" | sort -u || true)
+          if [ -n "$found" ]; then
+            echo "::error::发现未允许的邮箱：$found"
+            exit 1
+          fi
