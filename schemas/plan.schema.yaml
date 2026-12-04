@@ -14,8 +14,13 @@ description: |
         （步骤的可回滚性、风险等级、审批要求都从动作类别表带出，计划里不得自报）
     P4  steps[].actionClass 必须在 registry/action-classes.yaml 内，且其 plan_required 为 true
     P5  risk.level 不得低于各步骤动作类别中最高的 risk_level
-    P6  approval.mode 不得弱于任一步骤动作类别的 approval；mode 为 human 且已批准时，approvedBy 必须是人
-    P8  risk.cumulativeScore 由内核计算，不得低于本计划各步骤权重之和；达到阈值时 escalated 必须为 true 且必须人确认
+    P6  approval.mode 不得弱于任一步骤动作类别的 approval；mode 为 human 且已批准时，approvedBy 必须是人（回滚计划见 P9）
+    P8  risk.cumulativeScore 由内核计算，不得低于本计划各步骤权重之和；达到阈值时 escalated 必须为 true 且必须人确认（回滚计划见 P9）
+    P9  回滚计划（rollbackOf 不为空）只能由内核在原计划执行失败时生成，createdBy 为内核；其他身份提交的计划不得带 rollbackOf，
+        也不得带内核用来标记回滚的标签。内容只能是原计划执行前快照的恢复：把原计划改过的对象改回快照，删除原计划新建的对象，
+        不得包含快照以外的变更。回滚计划沿用原计划的批准：approval.mode 为 auto、approvedBy 为 system/rollback，
+        不受 P6 中环境与策略审批方式的约束，不计入也不受 P8 的累计分值约束；但步骤里出现 P3 所说的不可回滚类别时，仍须人确认。
+        回滚删除对象时，只能丢弃原计划新建的实例里的数据，接回的已有实例只释放、保留数据。回滚计划失败时不再回滚，对象冻结转人工
 
 type: object
 additionalProperties: false
@@ -169,7 +174,7 @@ properties:
     x-enum-ref: plan_status
 
   rollbackOf:
-    description: 如果本计划是某个计划的回滚，这里是原计划的 id。回滚计划本身不再自动回滚。
+    description: 如果本计划是某个计划的回滚，这里是原计划的 id。只能由内核写入（P9）。回滚计划本身不再自动回滚。
     type: string
     pattern: '^plan-[0-9a-z]{8,}$'
 
