@@ -1,0 +1,38 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+# expect: P8  生产环境里的新建不在累计豁免之列，权重照计
+
+apiVersion: fuheng.dev/v0
+kind: Plan
+id: plan-pr0dc4e8
+hash: "sha256:5b1f0d8a3c2e4f6a7b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a"
+scope: { tenant: tenant-shop, project: guestbook, env: prod }
+createdAt: "2026-12-06T10:00:00Z"
+expiresAt: "2026-12-06T22:00:00Z"
+createdBy: { type: agent, id: dev-agent, onBehalfOf: u-3f2a, harness: external }
+preconditions:
+  - { type: object_version, object: { kind: Data, name: messages-db }, expected: absent }
+  - { type: object_version, object: { kind: App, name: guestbook }, expected: absent }
+changes:
+  - { object: { kind: Data, name: messages-db }, op: create, summary: 新建存留言的数据库 }
+  - { object: { kind: App, name: guestbook }, op: create, summary: 新建留言板网站 }
+steps:
+  - { id: s1, actionClass: data.create, object: { kind: Data, name: messages-db }, idempotencyKey: plan-pr0dc4e8-s1, status: pending }
+  - { id: s2, actionClass: app.deploy, object: { kind: App, name: guestbook }, idempotencyKey: plan-pr0dc4e8-s2, status: pending, after: [s1] }
+impact:
+  objects: [ { kind: Data, name: messages-db }, { kind: App, name: guestbook } ]
+  downtime: 无
+  dataEgress: false
+cost:
+  priced: false
+  usageDelta:
+    - { item: cpu_core_seconds, quantity: 259200 }
+  basis: 按资源请求乘副本下限估算
+risk: { level: mid, cumulativeScore: 0, escalated: false }
+rollback: { method: reverse_plan, note: 删除新建的对象 }
+approval:
+  mode: policy
+  approvedBy: { type: system, id: policy }
+  approvedAt: "2026-12-06T10:00:01Z"
+  approvedHash: "sha256:5b1f0d8a3c2e4f6a7b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a"
+status: approved

@@ -181,6 +181,8 @@ class Checker:
         self.expect(set(cu["weights"]) == set(e["risk_level"]), "累计权重未覆盖全部风险等级")
         self.expect(cu["weights"]["low"] >= 1 and cu["weights"]["high"] >= cu["escalate_at"],
                     "累计权重无效：低风险动作必须计分，单个高风险动作必须直接达到阈值")
+        self.expect(all(x.get("env") not in (None, "prod") and x.get("op") == "create" for x in cu.get("exempt", [])),
+                    "累计豁免只能是非生产环境里的新建")
 
         un = doc["unattended"]
         self.expect(un.get("allow_when_effective_approval") == "auto", "无人值守只能执行实际生效审批方式为 auto 的动作")
@@ -469,6 +471,9 @@ class Checker:
             if not doc["cost"]["priced"] and "monthlyDelta" in doc["cost"]:
                 out.append(("P2", "没有价目表时不得给出金额"))
             weights = self.actions_doc["cumulative"]["weights"]
+            exempt = {(x["env"], x["op"]) for x in self.actions_doc["cumulative"].get("exempt", [])}
+            env = doc["scope"].get("env")
+            ops = {(c["object"]["kind"], c["object"]["name"]): c["op"] for c in doc["changes"]}
             top_risk, top_approval, score = 0, 0, 0
             for step in doc["steps"]:
                 cls = self.actions.get(step["actionClass"])
@@ -479,7 +484,8 @@ class Checker:
                     out.append(("P4", f"{step['actionClass']} 不走计划，不应出现在计划步骤里"))
                 top_risk = max(top_risk, RISK_ORDER[cls["risk_level"]])
                 top_approval = max(top_approval, APPROVAL_ORDER[cls["approval"]])
-                score += weights[cls["risk_level"]]
+                if (env, ops.get((step["object"]["kind"], step["object"]["name"]))) not in exempt:
+                    score += weights[cls["risk_level"]]
                 if cls["reversibility"] != "reversible" and approval["mode"] != "human":
                     out.append(("P3", f"步骤 {step['id']}（{step['actionClass']}）不可完全回滚，计划必须人确认"))
             if RISK_ORDER[doc["risk"]["level"]] < top_risk:
