@@ -240,6 +240,9 @@ class Checker:
         self.expect(isinstance(eh.get("default_egress_bytes_per_session"), int) and eh["default_egress_bytes_per_session"] > 0,
                     "外部 Harness 必须有默认出站上限，没有配额策略时不得不限")
         self.expect(set(eh.get("deny_returns", [])) <= {"status", "count"}, "external_harness 为 deny 时只能返回成败和条数")
+        every = {"result", "log", "event_message", "container_message", "error"}
+        self.expect(set(eh.get("applies_to", [])) >= every, "external_harness 的规则须管到日志、事件说明、容器说明和出错说明（G-06）")
+        self.expect(set(eh.get("egress_counts", [])) >= every, "出错说明等返回同样计入会话出站量（G-06）")
         self.expect(set(r["default_route"]) == set(e["deployment_form"]), "default_route 未覆盖全部部署形态")
         self.expect(r["default_route"]["private_offline"] == "local", "离线形态默认路由必须是本地")
         for key in ("tenant", "provider", "model_version", "data_class"):
@@ -666,6 +669,8 @@ class Checker:
             ("本地不可用时改发云端", lambda c: c.routing.__setitem__("on_local_unavailable", "cloud")),
             ("矩阵不再是最终裁决", lambda c: c.routing["evaluation"].__setitem__("matrix_precedence", "policy")),
             ("外部 Harness 没有默认出站上限", lambda c: c.routing["external_harness"].__setitem__("default_egress_bytes_per_session", 0)),
+            ("事件说明不受分级限制", lambda c: c.routing["external_harness"].__setitem__("applies_to", ["result", "log"])),
+            ("出错说明不计入出站量", lambda c: c.routing["external_harness"].__setitem__("egress_counts", ["result", "log", "event_message", "container_message"])),
             ("导入数据不要求显式分级", lambda c: c.routing["classification"].__setitem__("import_requires_explicit_class", False)),
             ("恢复类白名单增加一种", add_recovery),
             ("删除数据改为自动批准", m_action("data.delete", "approval", "auto")),

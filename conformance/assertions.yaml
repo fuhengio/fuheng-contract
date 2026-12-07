@@ -83,8 +83,8 @@ assertions:
 kernel_assertions:
   - { id: KN-01, statement: 模型路由按 routing-matrix.yaml 的 evaluation 求值，examples/routing-cases.yaml 的全部用例结果一致 }
   - { id: KN-02, statement: 矩阵为 deny 的去向，任何 Policy、Model、Agent 配置都无法使其放行 }
-  - { id: KN-03, statement: 外部 Harness 会话的累计出站量达到配额（无策略时为默认上限）后，后续内容返回被拒绝 }
-  - { id: KN-04, statement: external_harness 为 deny 的数据，只返回成败和条数，不返回内容及其任何变换形式 }
+  - { id: KN-03, statement: 外部 Harness 会话的累计出站量达到配额（无策略时为默认上限）后，后续内容返回被拒绝；出错时的说明同样计入出站量 }
+  - { id: KN-04, statement: external_harness 为 deny 的数据，只返回成败和条数，不返回内容及其任何变换形式；所涉应用的日志、告警事件说明、容器等待说明和退出信息同样不返回原文，只给原因代码 }
   - { id: KN-05, statement: 动作的风险等级、审批方式、可回滚性只取自 action-classes.yaml，对象中自报的同名信息不被采用 }
   - { id: KN-06, statement: 实际生效的审批方式取动作类别表与 Policy 中较严的一个；approval 为 policy 且无匹配规则时按 policy_default }
   - { id: KN-07, statement: 无人值守期间只执行实际生效审批方式为 auto 的动作，其余挂起排队 }
