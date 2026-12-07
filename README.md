@@ -155,7 +155,7 @@ python tools/validate.py
 | 不走计划的动作叫什么、带什么参数 | `action-classes.yaml` 的 `standard_action` | 提供者不得自定义 |
 | 累计分值 | 内核按 `cumulative` 计算 | Plan 里的值由内核写入 |
 
-两张表里的规则由内核在运行时执行，对应的测试要求列在 `conformance/assertions.yaml` 的 `kernel_assertions`（KN-01 到 KN-15）。内核尚未实现，这些断言目前只是要求。
+两张表里的规则由内核在运行时执行，对应的测试要求列在 `conformance/assertions.yaml` 的 `kernel_assertions`（KN-01 到 KN-16）。内核尚未实现，这些断言目前只是要求。
 
 ## 自检
 
