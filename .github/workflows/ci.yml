@@ -16,8 +16,8 @@ jobs:
     name: 规范自检
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
       - run: pip install pyyaml jsonschema
@@ -29,7 +29,7 @@ jobs:
     name: 生命周期接口编译
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: sudo apt-get update && sudo apt-get install -y protobuf-compiler libprotobuf-dev
       - run: protoc -I lifecycle -I /usr/include --descriptor_set_out=/dev/null lifecycle/lifecycle.proto
 
@@ -37,8 +37,8 @@ jobs:
     name: CRD 集群实测
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
       - run: pip install pyyaml
@@ -49,7 +49,7 @@ jobs:
     name: 开源边界检查
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: 不得引用商业仓库
         run: |
