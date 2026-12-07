@@ -94,6 +94,7 @@ kernel_assertions:
   - { id: KN-11, statement: 不走计划的动作完成后执行 auto_post_checks 和该类别的 post_checks，任一项不成立则冻结对象并告警 }
   - { id: KN-12, statement: 无人值守期间执行过的恢复类和调整类动作汇总后交人复核 }
   - { id: KN-13, statement: 执行计划前重新核对 preconditions，任一项不成立则计划作废 }
+  - { id: KN-14, statement: 删除 Data 的步骤只有在内核确认该 Data 从未创建过实例时才按原有规则审批，否则不论环境和策略都须人确认；未经人批准的这类计划执行前重新确认，已创建过实例则计划作废 }
 
 # 托管级提供者没有的平台能力。接入时向用户明示。
 hosted_level_exclusions:

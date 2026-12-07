@@ -1,0 +1,34 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+# 开发环境里删除从未创建过实例的数据对象（内核确认为空）：按原有规则由策略放行（P10）
+
+apiVersion: fuheng.dev/v0
+kind: Plan
+id: plan-d3vemp7y
+hash: "sha256:5b1f0d8a3c2e4f6a7b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a"
+scope: { tenant: tenant-shop, project: guestbook, env: dev }
+createdAt: "2026-12-07T10:00:00Z"
+expiresAt: "2026-12-07T22:00:00Z"
+createdBy: { type: agent, id: dev-agent, onBehalfOf: u-3f2a, harness: external }
+preconditions:
+  - { type: object_version, object: { kind: Data, name: messages-db }, expected: "1" }
+changes:
+  - { object: { kind: Data, name: messages-db }, op: delete, summary: 删除没有建成的数据库, confirmedEmpty: true }
+steps:
+  - { id: s1, actionClass: data.release, object: { kind: Data, name: messages-db }, idempotencyKey: plan-d3vemp7y-s1, status: pending }
+impact:
+  objects: [ { kind: Data, name: messages-db } ]
+  downtime: 无
+  dataEgress: false
+cost:
+  priced: false
+  usageDelta: []
+  basis: 按资源请求乘副本下限估算
+risk: { level: mid, cumulativeScore: 3, escalated: false }
+rollback: { method: reverse_plan, note: 重建同名数据对象 }
+approval:
+  mode: policy
+  approvedBy: { type: system, id: policy }
+  approvedAt: "2026-12-07T10:00:01Z"
+  approvedHash: "sha256:5b1f0d8a3c2e4f6a7b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a"
+status: approved

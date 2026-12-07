@@ -183,6 +183,13 @@ class Checker:
                     "累计权重无效：低风险动作必须计分，单个高风险动作必须直接达到阈值")
         self.expect(all(x.get("env") not in (None, "prod") and x.get("op") == "create" for x in cu.get("exempt", [])),
                     "累计豁免只能是非生产环境里的新建")
+        ah = doc.get("always_human", [])
+        self.expect(any(x.get("class") == "data.release" and x.get("op") == "delete" and x.get("kind") == "Data" for x in ah),
+                    "删除 Data（data.release）必须列在 always_human 里：有数据或无法确认是否为空时一律人确认（G-03）")
+        for x in ah:
+            self.expect(x.get("class") in self.actions and self.actions[x["class"]]["plan_required"], f"always_human 指向无效类别 {x.get('class')}")
+            self.expect(x.get("unless") in (None, "confirmed_empty"), f"always_human 的例外只能是 confirmed_empty，实际为 {x.get('unless')}")
+        self.expect(not any(x.get("op") == "delete" for x in cu.get("exempt", [])), "累计豁免不得包含删除")
 
         un = doc["unattended"]
         self.expect(un.get("allow_when_effective_approval") == "auto", "无人值守只能执行实际生效审批方式为 auto 的动作")
@@ -500,6 +507,16 @@ class Checker:
             should_escalate = risk["cumulativeScore"] >= self.actions_doc["cumulative"]["escalate_at"]
             if should_escalate and not (risk["escalated"] and approval["mode"] == "human"):
                 out.append(("P8", "累计分值达到阈值，必须标记升级并由人确认"))
+            if not doc.get("rollbackOf"):
+                ah = {(x["class"], x["kind"], x["op"]): x.get("unless") for x in self.actions_doc.get("always_human", [])}
+                changes = {(c["object"]["kind"], c["object"]["name"]): c for c in doc["changes"]}
+                for step in doc["steps"]:
+                    c = changes.get((step["object"]["kind"], step["object"]["name"]), {})
+                    key = (step["actionClass"], step["object"]["kind"], c.get("op"))
+                    if key not in ah or (ah[key] == "confirmed_empty" and c.get("confirmedEmpty") is True):
+                        continue
+                    if approval["mode"] != "human":
+                        out.append(("P10", f"步骤 {step['id']} 删除 {step['object']['kind']} {step['object']['name']}，未确认为空，计划必须人确认"))
         elif kind == "Package":
             lic, trust = spec["licensing"], spec["trust"]
             if spec["type"] == "capability":

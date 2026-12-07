@@ -22,6 +22,9 @@ description: |
         不得包含快照以外的变更。回滚计划沿用原计划的批准：approval.mode 为 auto、approvedBy 为 system/rollback，
         不受 P6 中环境与策略审批方式的约束，不计入也不受 P8 的累计分值约束；但步骤里出现 P3 所说的不可回滚类别时，仍须人确认。
         回滚删除对象时，只能丢弃原计划新建的实例里的数据，接回的已有实例只释放、保留数据。回滚计划失败时不再回滚，对象冻结转人工
+    P10 action-classes.yaml 的 always_human 列出的步骤（删除 Data），除非对应变更的 confirmedEmpty 为 true，approval.mode 必须为 human，
+        不论环境、Policy 和累计分值（回滚计划见 P9）。confirmedEmpty 只能由内核在确认该 Data 从未创建过实例时写入；
+        计划生成后、执行之前对象若已交给能力包，内核按 KN-13 作废计划
 
 type: object
 additionalProperties: false
@@ -81,6 +84,9 @@ properties:
         fromVersion: { type: integer, minimum: 0 }
         toVersion: { type: integer, minimum: 1 }
         summary: { type: string, description: 业务语言的变更说明 }
+        confirmedEmpty:
+          type: boolean
+          description: 仅用于删除 Data。内核确认该对象从未创建过实例、里面没有数据时写 true；无法确认时不写（P10）
 
   steps:
     type: array

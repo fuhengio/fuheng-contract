@@ -1,0 +1,37 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+# expect: P10  开发环境里先去掉依赖、再删除可能有数据的数据库，也必须人确认（G-03）
+
+apiVersion: fuheng.dev/v0
+kind: Plan
+id: plan-d3vre1ea
+hash: "sha256:5b1f0d8a3c2e4f6a7b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a"
+scope: { tenant: tenant-shop, project: guestbook, env: dev }
+createdAt: "2026-12-07T10:00:00Z"
+expiresAt: "2026-12-07T22:00:00Z"
+createdBy: { type: agent, id: dev-agent, onBehalfOf: u-3f2a, harness: external }
+preconditions:
+  - { type: object_version, object: { kind: App, name: guestbook }, expected: "4" }
+  - { type: object_version, object: { kind: Data, name: messages-db }, expected: "1" }
+changes:
+  - { object: { kind: App, name: guestbook }, op: update, summary: 去掉对数据库的依赖 }
+  - { object: { kind: Data, name: messages-db }, op: delete, summary: 删除存留言的数据库 }
+steps:
+  - { id: s1, actionClass: app.deploy, object: { kind: App, name: guestbook }, idempotencyKey: plan-d3vre1ea-s1, status: pending }
+  - { id: s2, actionClass: data.release, object: { kind: Data, name: messages-db }, idempotencyKey: plan-d3vre1ea-s2, status: pending, after: [s1] }
+impact:
+  objects: [ { kind: App, name: guestbook }, { kind: Data, name: messages-db } ]
+  downtime: 被删除的数据对象停止服务，数据保留
+  dataEgress: false
+cost:
+  priced: false
+  usageDelta: []
+  basis: 按资源请求乘副本下限估算
+risk: { level: mid, cumulativeScore: 6, escalated: false }
+rollback: { method: reverse_plan, note: 恢复应用的上一版描述，重建同名数据对象时接回保留的实例 }
+approval:
+  mode: policy
+  approvedBy: { type: system, id: policy }
+  approvedAt: "2026-12-07T10:00:01Z"
+  approvedHash: "sha256:5b1f0d8a3c2e4f6a7b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a"
+status: approved
