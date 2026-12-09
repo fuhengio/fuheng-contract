@@ -113,7 +113,7 @@ classes:
     standard_action: { name: backup, params: [type] }
     bounds: { max_per_object_per_hour: 2 }
     kernel_prechecks:
-      - 备份目的地是平台的对象存储，使用所属租户的密钥
+      - 备份目的地是平台的备份存储（对象存储；对象存储就绪前为平台备份卷，见 lifecycle/semantics.md L12），按租户分开
 
   # ---------- 改变期望状态 ----------
   - { id: app.deploy,            title: 发布应用版本,                     kind: change, risk_level: mid,  plan_required: true, approval: policy, reversibility: reversible }
@@ -172,7 +172,7 @@ auto_forbidden_effects:
   - 跨租户操作
   - 修改网络策略或新开对外端口
   - 修改或读取凭证
-  - 把数据写到平台对象存储以外的地方
+  - 把数据写到平台备份存储（见 lifecycle/semantics.md L12）以外的地方
 
 # 不走计划的动作完成后，内核的通用核对项（核对方是内核，不是发起动作的 Agent，也不是提供者）。
 auto_post_checks:
@@ -180,7 +180,7 @@ auto_post_checks:
   - 数据卷数量没有减少
   - 副本数和资源在描述声明的区间内
   - 网络策略和对外端口没有变化
-  - 备份只出现在平台的对象存储中
+  - 备份只出现在平台的备份存储中
 
 # tune.parameter 不得调整的参数。名称匹配任一模式的参数不得出现在提供者的 tunables 里。
 tunable_forbidden_patterns:

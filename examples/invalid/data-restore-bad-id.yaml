@@ -1,0 +1,12 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+# expect: schema  备份编号必须以 b- 开头，不能写路径或其他租户的位置
+apiVersion: fuheng.dev/v0
+kind: Data
+metadata: { name: orders, tenant: acme, project: shop, env: dev }
+spec:
+  model: relational
+  protocol: postgres
+  data_class: internal
+  restore: { backup: "volume://fuheng-system/fuheng-backups/globex/x.dump" }

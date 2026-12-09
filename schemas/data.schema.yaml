@@ -97,6 +97,17 @@ properties:
           schedule: { type: string, description: cron 表达式 }
           retention: { $ref: 'common.schema.yaml#/$defs/duration' }
 
+      restore:
+        description: |
+          从备份恢复数据（动作类别 data.restore，走计划，须人确认）。写在已有的 Data 上为覆盖原实例；
+          写在新建的 Data 上为恢复到新实例。同一个 backup 值只恢复一次（lifecycle/semantics.md K11）。
+          备份编号取自同一租户某个 Data 状态里的 backups。
+        type: object
+        additionalProperties: false
+        required: [backup]
+        properties:
+          backup: { type: string, pattern: '^b-[a-z0-9-]{4,60}$', description: 要恢复的备份编号 }
+
       init:
         description: 初始化脚本的引用（建库、初始数据）。每个版本只执行一次。
         type: array

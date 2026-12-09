@@ -1,0 +1,12 @@
+# Copyright 2026 成都商盟互动科技有限公司
+# SPDX-License-Identifier: Apache-2.0
+
+# 恢复到新实例：新建的 Data 写明 restore.backup，内核先建实例再恢复（lifecycle/semantics.md K11）
+apiVersion: fuheng.dev/v0
+kind: Data
+metadata: { name: orders-drill, tenant: acme, project: shop, env: dev }
+spec:
+  model: relational
+  protocol: postgres
+  data_class: internal
+  restore: { backup: b-20261209-0312-7f3a9c21 }

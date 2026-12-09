@@ -40,6 +40,9 @@ assertions:
   - { id: BK-03, part: backup, level: hosted, statement: 备份进行期间实例持续可读写 }
   - { id: BK-04, part: backup, level: full,   statement: 支持增量备份和时间点恢复，恢复到任意指定时间点的误差在声明的 RPO 以内 }
   - { id: BK-05, part: backup, level: full,   statement: 从备份恢复后调用 ApplyTombstones，已删除的数据主体的数据不再可读 }
+  - { id: BK-06, part: backup, level: hosted, statement: 覆盖原实例的 Restore 中途失败（如备份内容被截断）后，原实例的数据与恢复前一致 }
+  - { id: BK-07, part: backup, level: hosted, statement: 用另一租户的备份编号调用 Restore 或 VerifyBackup 返回 INVALID_ARGUMENT，不读取备份内容 }
+  - { id: BK-08, part: backup, level: hosted, statement: Backup 的 outputs 含 backup_id、size_bytes、sha256、created_at，sha256 与所存内容一致；destination 不是平台备份存储时返回 INVALID_ARGUMENT }
 
   # ================= 可观测 =================
   - { id: OB-01, part: observability, level: hosted, statement: Health 在实例健康、降级、不可用三种情况下返回对应状态 }
@@ -66,7 +69,7 @@ assertions:
   - { id: AC-06, part: actions, level: hosted, statement: tune.parameter 只接受 tunables 清单内的参数和范围；清单外的参数返回 INVALID_ARGUMENT }
   - { id: AC-07, part: actions, level: hosted, statement: 不走计划的类别使用平台规定的动作名和参数，除规定参数外不接受其他参数 }
   - { id: AC-08, part: actions, level: hosted, statement: Health 对每个副本报告角色和复制延迟；无法报告延迟的提供者不得声明 recover.failover }
-  - { id: AC-09, part: actions, level: hosted, statement: backup 动作只把备份写到请求指定的平台对象存储位置 }
+  - { id: AC-09, part: actions, level: hosted, statement: backup 动作只把备份写到请求指定的平台备份存储位置（lifecycle/semantics.md L12） }
 
   # ================= 性能 =================
   - { id: PF-01, part: performance, level: hosted, statement: 在清单声明的最低资源下能启动并通过 IF-01 }
@@ -100,6 +103,7 @@ kernel_assertions:
   - { id: KN-16, statement: 集群管理员绕过计划直接创建或修改对象（应急通道）时，内核为每次写入生成审计记录，记下写入者，并在对象上发出告警事件 }
   - { id: KN-17, statement: 计划阶段核对配额时，没写资源的数据实例按其提供者在 Describe 中声明的 default_resources 估算；取不到声明时拒绝生成计划，不按写死或猜测的值放行 }
   - { id: KN-18, statement: 只写标签的镜像引用运行成功后，内核记下实际摘要并按摘要固定；此后标签被重新指向，只改配置的变更、删 Pod 重建和回滚到用过的版本仍运行原摘要的内容。计划生成时能读到镜像仓库的，发现标签已指向别的摘要要在计划里写明，并说明本计划仍按记下的摘要发布 }
+  - { id: KN-19, statement: 恢复数据只经由描述里的 restore.backup 走计划、经人确认后发起，同一个值只恢复一次；备份成功后记入对象状态的 backups，备份目的地是平台备份存储中按租户分开的位置 }
 
 # 托管级提供者没有的平台能力。接入时向用户明示。
 hosted_level_exclusions:
