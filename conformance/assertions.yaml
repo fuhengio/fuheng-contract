@@ -32,6 +32,7 @@ assertions:
   - { id: LC-12, part: lifecycle, level: full,   statement: Upgrade 中途注入失败后，Rollback 能回到升级前的版本且数据完整 }
   - { id: LC-13, part: lifecycle, level: full,   statement: Scale 在声明区间内增减副本和资源时，客户端请求不中断 }
   - { id: LC-14, part: lifecycle, level: hosted, statement: 超过 deadline 后操作停止并返回 DEADLINE_EXCEEDED }
+  - { id: LC-15, part: lifecycle, level: hosted, statement: 数据类提供者的 Describe 为每种实例类型声明 default_resources；不写资源创建的实例，实际资源请求与存储大小等于声明值 }
 
   # ================= 备份与恢复 =================
   - { id: BK-01, part: backup, level: hosted, statement: Backup 产生的全量备份经 Restore 恢复到新实例后，数据与备份时刻一致 }
@@ -97,6 +98,7 @@ kernel_assertions:
   - { id: KN-14, statement: 删除 Data 的步骤只有在内核确认该 Data 从未创建过实例时才按原有规则审批，否则不论环境和策略都须人确认；未经人批准的这类计划执行前重新确认，已创建过实例则计划作废 }
   - { id: KN-15, statement: 保留数据的实例释放后按实例编号登记，同名对象再次释放不覆盖先前的登记；接回只注销被接回的那一个，全部登记可以列出 }
   - { id: KN-16, statement: 集群管理员绕过计划直接创建或修改对象（应急通道）时，内核为每次写入生成审计记录，记下写入者，并在对象上发出告警事件 }
+  - { id: KN-17, statement: 计划阶段核对配额时，没写资源的数据实例按其提供者在 Describe 中声明的 default_resources 估算；取不到声明时拒绝生成计划，不按写死或猜测的值放行 }
 
 # 托管级提供者没有的平台能力。接入时向用户明示。
 hosted_level_exclusions:
