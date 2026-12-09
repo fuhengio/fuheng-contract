@@ -157,6 +157,11 @@ class Checker:
         # 对象变更到动作类别的对应：只能指向存在、且必须走计划的类别
         cc = doc["change_classes"]
         for kind, ops in cc.items():
+            if kind == "field_changes":
+                for o in ops:
+                    self.expect(o["kind"] in e["kind"] and o["class"] in self.actions and self.actions[o["class"]]["plan_required"],
+                                f"change_classes.field_changes 指向无效种类或类别 {o}")
+                continue
             if kind == "overrides":
                 for o in ops:
                     self.expect(o["class"] in self.actions and self.actions[o["class"]]["plan_required"], f"change_classes.overrides 指向无效类别 {o['class']}")

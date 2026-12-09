@@ -154,6 +154,9 @@ change_classes:
   default:    { create: config.update, update: config.update, delete: config.update }
   overrides:
     - { kind: Policy, when: { type: network }, class: network.policy_change }
+  # 某个字段与上一版不同（新建时为写了这个字段）的变更，按这里的类别判定，优先于上表
+  field_changes:
+    - { kind: Data, field: restore.backup, class: data.restore }
 
 # 只涉及租户级对象（如凭证）的计划没有环境，按 prod 判定审批方式
 envless_plan_env: prod
