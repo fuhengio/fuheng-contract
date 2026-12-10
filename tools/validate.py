@@ -194,6 +194,11 @@ class Checker:
         for x in ah:
             self.expect(x.get("class") in self.actions and self.actions[x["class"]]["plan_required"], f"always_human 指向无效类别 {x.get('class')}")
             self.expect(x.get("unless") in (None, "confirmed_empty"), f"always_human 的例外只能是 confirmed_empty，实际为 {x.get('unless')}")
+            self.expect(set(x) <= {"class", "kind", "op", "unless", "field"}, f"always_human 条目有未知的键：{sorted(set(x))}")
+            self.expect("field" not in x or (x.get("op") == "update" and isinstance(x["field"], str) and x["field"]),
+                        f"always_human 里带 field 的条目只能用于修改（op: update）：{x}")
+        self.expect(any(x.get("class") == "data.update" and x.get("kind") == "Data" and x.get("field") == "engine.version" for x in ah),
+                    "修改 Data 的 engine.version 必须列在 always_human 里：有数据时换引擎版本一律人确认（H3 第 9 轮 A3，KN-21）")
         self.expect(not any(x.get("op") == "delete" for x in cu.get("exempt", [])), "累计豁免不得包含删除")
 
         un = doc["unattended"]
@@ -516,7 +521,8 @@ class Checker:
             if should_escalate and not (risk["escalated"] and approval["mode"] == "human"):
                 out.append(("P8", "累计分值达到阈值，必须标记升级并由人确认"))
             if not doc.get("rollbackOf"):
-                ah = {(x["class"], x["kind"], x["op"]): x.get("unless") for x in self.actions_doc.get("always_human", [])}
+                # 带 field 的条目要看字段级变化，计划文档里没有，由内核执行（KN-21）
+                ah = {(x["class"], x["kind"], x["op"]): x.get("unless") for x in self.actions_doc.get("always_human", []) if "field" not in x}
                 changes = {(c["object"]["kind"], c["object"]["name"]): c for c in doc["changes"]}
                 for step in doc["steps"]:
                     c = changes.get((step["object"]["kind"], step["object"]["name"]), {})

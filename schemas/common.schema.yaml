@@ -106,7 +106,10 @@ $defs:
       max: { type: integer, minimum: 1 }
 
   # 对其他对象的引用。默认指同一项目内的对象；给出 project 时指同一租户内另一个项目的对象。
-  # 不能跨租户引用。跨项目的访问还需要租户管理员用 network 类型的 Policy 放行。
+  # 不能跨租户引用。跨项目的访问还需要租户管理员用 network 类型的 Policy 放行：
+  # App、Job 的 dependsOn 指向另一个项目时，本租户已生效的（或同一计划里新建的）network 规则中
+  # 须有一条 from 覆盖本项目（及本对象）、to 覆盖被依赖的项目，且 to 没有限定到某个 App；
+  # 没有这样的规则，内核拒绝生成计划，也不下发被依赖对象的连接信息和凭证（KN-20）。
   objectRef:
     type: object
     additionalProperties: false
